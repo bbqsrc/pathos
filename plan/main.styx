@@ -1,0 +1,124 @@
+name pathos
+
+source {
+    url "git@github.com:bbqsrc/pathos"
+    ref main
+}
+
+children (
+    {
+        id core
+        title "Core traits, errors, and platform re-exports"
+        kind @feat
+        implements {
+            main ([spec:pathos:def:core.contract] [spec:pathos:req:core.contract.platform-reexports])
+        }
+    }
+
+    {
+        id paths
+        title "Absolute path validation and IRI conversion"
+        kind @feat
+        children (
+            {
+                id paths.absolute
+                title "Absolute path validation and file IRI encoding"
+                implements {
+                    main (
+                        [spec:pathos:def:path.absolute]
+                        [spec:pathos:req:path.absolute.validation]
+                        [spec:pathos:req:path.absolute.file-iri-encoding]
+                        [spec:pathos:sem:path.absolute.prefix-and-root]
+                    )
+                }
+                deps (core)
+            }
+
+            {
+                id paths.iri
+                title "IRI decoding and container scheme resolution"
+                implements {
+                    main (
+                        [spec:pathos:def:iri.decode]
+                        [spec:pathos:req:iri.decode.file-scheme]
+                        [spec:pathos:req:iri.decode.container-scheme]
+                        [spec:pathos:sem:iri.decode.platform-segments]
+                    )
+                }
+                deps (paths.absolute platforms.android platforms.ios)
+            }
+        )
+    }
+
+    {
+        id platforms
+        title "OS-specific user and system directory providers"
+        kind @feat
+        children (
+            {
+                id platforms.macos
+                title "macOS NSFileManager user and system directories"
+                implements {
+                    main (
+                        [spec:pathos:def:macos.dirs]
+                        [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
+                        [spec:pathos:req:macos.dirs.user-app-dirs]
+                        [spec:pathos:req:macos.dirs.system-dirs]
+                    )
+                }
+                deps (core paths.absolute)
+            }
+
+            {
+                id platforms.windows
+                title "Windows Known Folders user and system directories"
+                implements {
+                    main (
+                        [spec:pathos:def:windows.dirs]
+                        [spec:pathos:sem:windows.dirs.known-folder-user-layout]
+                        [spec:pathos:req:windows.dirs.user-app-dirs]
+                        [spec:pathos:req:windows.dirs.system-dirs]
+                    )
+                }
+                deps (core paths.absolute)
+            }
+
+            {
+                id platforms.linux
+                title "Linux XDG user and FHS system directories"
+                implements {
+                    main ([spec:pathos:def:linux.dirs] [spec:pathos:req:linux.dirs.user-xdg] [spec:pathos:req:linux.dirs.system-fhs])
+                }
+                deps (core xdg paths.absolute)
+            }
+
+            {
+                id platforms.android
+                title "Android container directories and C FFI"
+                implements {
+                    main ([spec:pathos:def:android.container] [spec:pathos:sem:android.container.init-ffi] [spec:pathos:req:android.container.user-dirs])
+                }
+                deps (core paths.absolute)
+            }
+
+            {
+                id platforms.ios
+                title "iOS directory re-exports and container IRIs"
+                implements {
+                    main ([spec:pathos:def:ios.container] [spec:pathos:req:ios.container.iri-builders])
+                }
+                deps (core platforms.macos)
+            }
+        )
+    }
+
+    {
+        id xdg
+        title "XDG base directories and Unix runtime directory"
+        kind @feat
+        implements {
+            main ([spec:pathos:def:xdg.base-dirs] [spec:pathos:req:xdg.base-dirs.env-fallback] [spec:pathos:sem:xdg.base-dirs.runtime-dir])
+        }
+        deps (core)
+    }
+)

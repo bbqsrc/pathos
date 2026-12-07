@@ -6,6 +6,7 @@ use fruity::foundation::{
 
 use crate::Error;
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn services_dir() -> &'static Path {
     static_path!(NSLibraryDirectory, NSLocalDomainMask, "Services")
@@ -13,6 +14,7 @@ pub fn services_dir() -> &'static Path {
         .unwrap()
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn application_support_dir() -> &'static Path {
     static_path!(NSApplicationSupportDirectory, NSLocalDomainMask)
@@ -20,11 +22,13 @@ pub fn application_support_dir() -> &'static Path {
         .unwrap()
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn data_dir() -> &'static Path {
     application_support_dir()
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn cache_dir() -> &'static Path {
     static_path!(NSCachesDirectory, NSLocalDomainMask)
@@ -32,6 +36,7 @@ pub fn cache_dir() -> &'static Path {
         .unwrap()
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn log_dir() -> &'static Path {
     static_path!(NSLibraryDirectory, NSLocalDomainMask, "Logs")
@@ -39,6 +44,7 @@ pub fn log_dir() -> &'static Path {
         .unwrap()
 }
 
+// [spec:pathos:def:macos.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -47,6 +53,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -110,32 +117,38 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     data_dir().join(prefix.as_ref())
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     cache_dir().join(prefix.as_ref())
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     app_cache_dir(prefix).join("tmp")
 }
 
+// [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     log_dir().join(prefix.as_ref())
 }
 
+// [spec:pathos:def:macos.dirs]
 pub mod iri {
     use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
     use iref::IriBuf;
     use std::path::Path;
 
+    // [spec:pathos:req:macos.dirs.system-dirs]
     #[inline]
     pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix)
@@ -143,6 +156,7 @@ pub mod iri {
             .to_file_iri()?)
     }
 
+    // [spec:pathos:req:macos.dirs.system-dirs]
     #[inline]
     pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_cache_dir(prefix)

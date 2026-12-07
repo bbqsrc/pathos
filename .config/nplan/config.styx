@@ -1,0 +1,26 @@
+platforms (
+    {
+        platform "rust"
+        files (src/**/*.rs Cargo.toml)
+        checks {
+            format {
+                cmd "cargo fmt --all -- --check"
+                fix "cargo fmt --all"
+            }
+            lint {
+                cmd "cargo clippy --all-targets"
+            }
+            test {
+                cmd "cargo test"
+            }
+        }
+    }
+)
+
+commit {
+    type-prefix "required"
+}
+
+adoption {
+    scope "maintenance"
+}

@@ -4,14 +4,17 @@ use once_cell::sync::Lazy;
 
 use crate::{xdg, xdg::home_dir, AppDirs as _, Error, UserDirs};
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| UserDirs::new());
 
+// [spec:pathos:def:linux.dirs]
 pub struct Dirs {
     home_dir: PathBuf,
     data_dir: PathBuf,
     cache_dir: PathBuf,
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 impl UserDirs for Dirs {
     fn new() -> Result<Self, Error> {
         Ok(Self {
@@ -34,6 +37,7 @@ impl UserDirs for Dirs {
     }
 }
 
+// [spec:pathos:def:linux.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -42,6 +46,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -108,46 +113,55 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn data_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.data_dir())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn cache_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.cache_dir())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn app_data_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.data_dir().to_path_buf())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn app_config_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.config_dir().to_path_buf())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn app_log_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.log_dir().to_path_buf())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.cache_dir().to_path_buf())
 }
 
+// [spec:pathos:req:linux.dirs.user-xdg]
 #[inline]
 pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.temporary_dir().to_path_buf())
 }
 
+// [spec:pathos:def:linux.dirs]
 pub mod iri {
     use crate::{path::absolute::AbsolutePathBufExt, Error};
     use iref::IriBuf;
     use std::path::PathBuf;
 
+    // [spec:pathos:req:linux.dirs.user-xdg]
     #[inline]
     pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_cache_dir(prefix)?
@@ -155,6 +169,7 @@ pub mod iri {
             .to_file_iri()?)
     }
 
+    // [spec:pathos:req:linux.dirs.user-xdg]
     #[inline]
     pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix)?

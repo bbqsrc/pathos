@@ -1,0 +1,41 @@
+generated_at 2026-12-07T14:30:08.242045Z
+
+seal 4104ccf1fa2c7b3a
+
+files (
+    {path Cargo.toml, code_loc 40, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path README.md, code_loc 0, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/android/mod.rs, code_loc 2, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/android/system.rs, code_loc 0, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/android/user.rs, code_loc 55, function_count 6, max_cyclomatic 2, duplicate_memberships 0}
+    {path src/ios/mod.rs, code_loc 2, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/ios/system.rs, code_loc 1, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/ios/user.rs, code_loc 48, function_count 7, max_cyclomatic 3, duplicate_memberships 3}
+    {path src/iri/mod.rs, code_loc 154, function_count 9, max_cyclomatic 5, duplicate_memberships 6}
+    {path src/lib.rs, code_loc 73, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/linux/mod.rs, code_loc 2, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/linux/system.rs, code_loc 78, function_count 12, max_cyclomatic 2, duplicate_memberships 11}
+    {path src/linux/user.rs, code_loc 131, function_count 20, max_cyclomatic 2, duplicate_memberships 16}
+    {path src/macos/mod.rs, code_loc 33, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/macos/system.rs, code_loc 123, function_count 18, max_cyclomatic 2, duplicate_memberships 15}
+    {path src/macos/user.rs, code_loc 195, function_count 31, max_cyclomatic 2, duplicate_memberships 21}
+    {path src/path/absolute.rs, code_loc 172, function_count 19, max_cyclomatic 12, duplicate_memberships 6}
+    {path src/path/mod.rs, code_loc 10, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/windows/mod.rs, code_loc 11, function_count 0, max_cyclomatic 0, duplicate_memberships 0}
+    {path src/windows/system.rs, code_loc 115, function_count 16, max_cyclomatic 2, duplicate_memberships 13}
+    {path src/windows/user.rs, code_loc 222, function_count 30, max_cyclomatic 3, duplicate_memberships 20}
+    {path src/xdg/mod.rs, code_loc 85, function_count 7, max_cyclomatic 3, duplicate_memberships 5}
+)
+
+directories (
+    {path "", test_ratio_milli 0}
+    {path src, test_ratio_milli 0}
+    {path src/android, test_ratio_milli 0}
+    {path src/ios, test_ratio_milli 85}
+    {path src/iri, test_ratio_milli 351}
+    {path src/linux, test_ratio_milli 0}
+    {path src/macos, test_ratio_milli 0}
+    {path src/path, test_ratio_milli 0}
+    {path src/windows, test_ratio_milli 249}
+    {path src/xdg, test_ratio_milli 0}
+)

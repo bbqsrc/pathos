@@ -1,0 +1,175 @@
+schema_version 7
+
+last_sync_at 2026-12-07T15:01:47.723505Z
+
+rule_versions (
+    {id android.container, version 0}
+    {id android.container.init-ffi, version 0}
+    {id android.container.user-dirs, version 0}
+    {id core.contract, version 0}
+    {id core.contract.platform-reexports, version 0}
+    {id ios.container, version 0}
+    {id ios.container.iri-builders, version 0}
+    {id iri.decode, version 0}
+    {id iri.decode.container-scheme, version 0}
+    {id iri.decode.file-scheme, version 0}
+    {id iri.decode.platform-segments, version 0}
+    {id linux.dirs, version 0}
+    {id linux.dirs.system-fhs, version 0}
+    {id linux.dirs.user-xdg, version 0}
+    {id macos.dirs, version 0}
+    {id macos.dirs.nsfilemanager-user-cache, version 0}
+    {id macos.dirs.system-dirs, version 0}
+    {id macos.dirs.user-app-dirs, version 0}
+    {id path.absolute, version 0}
+    {id path.absolute.file-iri-encoding, version 0}
+    {id path.absolute.prefix-and-root, version 0}
+    {id path.absolute.validation, version 0}
+    {id windows.dirs, version 0}
+    {id windows.dirs.known-folder-user-layout, version 0}
+    {id windows.dirs.system-dirs, version 0}
+    {id windows.dirs.user-app-dirs, version 0}
+    {id xdg.base-dirs, version 0}
+    {id xdg.base-dirs.env-fallback, version 0}
+    {id xdg.base-dirs.runtime-dir, version 0}
+)
+
+derived_priorities (
+    {id core, priority 0, derived_at 2026-12-07T15:01:47.723505Z}
+    {id paths.absolute, priority 1, derived_at 2026-12-07T15:01:47.723505Z}
+    {id paths.iri, priority 4, derived_at 2026-12-07T15:01:47.723505Z}
+    {id platforms.android, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
+    {id platforms.ios, priority 3, derived_at 2026-12-07T15:01:47.723505Z}
+    {id platforms.linux, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
+    {id platforms.macos, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
+    {id platforms.windows, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
+    {id xdg, priority 1, derived_at 2026-12-07T15:01:47.723505Z}
+)
+
+impl_evidence (
+    {id core, covered_rules (
+        core.contract
+        core.contract.platform-reexports
+    ), covered_claims (
+        {impl_name main, rule core.contract}
+        {impl_name main, rule core.contract.platform-reexports}
+    ), rule_versions_seen (
+        {id core.contract, version 0}
+        {id core.contract.platform-reexports, version 0}
+    )}
+    {id paths.absolute, covered_rules (
+        path.absolute
+        path.absolute.file-iri-encoding
+        path.absolute.prefix-and-root
+        path.absolute.validation
+    ), covered_claims (
+        {impl_name main, rule path.absolute}
+        {impl_name main, rule path.absolute.file-iri-encoding}
+        {impl_name main, rule path.absolute.prefix-and-root}
+        {impl_name main, rule path.absolute.validation}
+    ), rule_versions_seen (
+        {id path.absolute, version 0}
+        {id path.absolute.file-iri-encoding, version 0}
+        {id path.absolute.prefix-and-root, version 0}
+        {id path.absolute.validation, version 0}
+    )}
+    {id paths.iri, covered_rules (
+        iri.decode
+        iri.decode.container-scheme
+        iri.decode.file-scheme
+        iri.decode.platform-segments
+    ), covered_claims (
+        {impl_name main, rule iri.decode}
+        {impl_name main, rule iri.decode.container-scheme}
+        {impl_name main, rule iri.decode.file-scheme}
+        {impl_name main, rule iri.decode.platform-segments}
+    ), rule_versions_seen (
+        {id iri.decode, version 0}
+        {id iri.decode.container-scheme, version 0}
+        {id iri.decode.file-scheme, version 0}
+        {id iri.decode.platform-segments, version 0}
+    )}
+    {id platforms.android, covered_rules (
+        android.container
+        android.container.init-ffi
+        android.container.user-dirs
+    ), covered_claims (
+        {impl_name main, rule android.container}
+        {impl_name main, rule android.container.init-ffi}
+        {impl_name main, rule android.container.user-dirs}
+    ), rule_versions_seen (
+        {id android.container, version 0}
+        {id android.container.init-ffi, version 0}
+        {id android.container.user-dirs, version 0}
+    )}
+    {id platforms.ios, covered_rules (
+        ios.container
+        ios.container.iri-builders
+    ), covered_claims (
+        {impl_name main, rule ios.container}
+        {impl_name main, rule ios.container.iri-builders}
+    ), rule_versions_seen (
+        {id ios.container, version 0}
+        {id ios.container.iri-builders, version 0}
+    )}
+    {id platforms.linux, covered_rules (
+        linux.dirs
+        linux.dirs.system-fhs
+        linux.dirs.user-xdg
+    ), covered_claims (
+        {impl_name main, rule linux.dirs}
+        {impl_name main, rule linux.dirs.system-fhs}
+        {impl_name main, rule linux.dirs.user-xdg}
+    ), rule_versions_seen (
+        {id linux.dirs, version 0}
+        {id linux.dirs.system-fhs, version 0}
+        {id linux.dirs.user-xdg, version 0}
+    )}
+    {id platforms.macos, covered_rules (
+        macos.dirs
+        macos.dirs.nsfilemanager-user-cache
+        macos.dirs.system-dirs
+        macos.dirs.user-app-dirs
+    ), covered_claims (
+        {impl_name main, rule macos.dirs}
+        {impl_name main, rule macos.dirs.nsfilemanager-user-cache}
+        {impl_name main, rule macos.dirs.system-dirs}
+        {impl_name main, rule macos.dirs.user-app-dirs}
+    ), rule_versions_seen (
+        {id macos.dirs, version 0}
+        {id macos.dirs.nsfilemanager-user-cache, version 0}
+        {id macos.dirs.system-dirs, version 0}
+        {id macos.dirs.user-app-dirs, version 0}
+    )}
+    {id platforms.windows, covered_rules (
+        windows.dirs
+        windows.dirs.known-folder-user-layout
+        windows.dirs.system-dirs
+        windows.dirs.user-app-dirs
+    ), covered_claims (
+        {impl_name main, rule windows.dirs}
+        {impl_name main, rule windows.dirs.known-folder-user-layout}
+        {impl_name main, rule windows.dirs.system-dirs}
+        {impl_name main, rule windows.dirs.user-app-dirs}
+    ), rule_versions_seen (
+        {id windows.dirs, version 0}
+        {id windows.dirs.known-folder-user-layout, version 0}
+        {id windows.dirs.system-dirs, version 0}
+        {id windows.dirs.user-app-dirs, version 0}
+    )}
+    {id xdg, covered_rules (
+        xdg.base-dirs
+        xdg.base-dirs.env-fallback
+        xdg.base-dirs.runtime-dir
+    ), covered_claims (
+        {impl_name main, rule xdg.base-dirs}
+        {impl_name main, rule xdg.base-dirs.env-fallback}
+        {impl_name main, rule xdg.base-dirs.runtime-dir}
+    ), rule_versions_seen (
+        {id xdg.base-dirs, version 0}
+        {id xdg.base-dirs.env-fallback, version 0}
+        {id xdg.base-dirs.runtime-dir, version 0}
+    )}
+)
+
+onboarding {kind @adopt, phase 10}

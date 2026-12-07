@@ -1,6 +1,7 @@
 use crate::Error;
 use std::path::{Path, PathBuf};
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 fn config_dir() -> Result<&'static Path, Error> {
     windows_path!(windirs::FolderId::ProgramData)
@@ -9,6 +10,7 @@ fn config_dir() -> Result<&'static Path, Error> {
         .ok_or_else(|| Error::NotFound("ProgramData"))
 }
 
+// [spec:pathos:def:windows.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -17,6 +19,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -82,37 +85,44 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 pub fn app_data_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
     config_dir().map(|x| x.join(prefix))
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
     app_data_dir(prefix).map(|x| x.join("config"))
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
     app_data_dir(prefix).map(|x| x.join("cache"))
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
     app_data_dir(prefix).map(|x| x.join("log"))
 }
 
+// [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
     app_cache_dir(prefix).map(|x| x.join("tmp"))
 }
 
+// [spec:pathos:def:windows.dirs]
 pub mod iri {
     use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
     use iref::IriBuf;
     use std::path::Path;
 
+    // [spec:pathos:req:windows.dirs.system-dirs]
     #[inline]
     pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix)?
@@ -120,6 +130,7 @@ pub mod iri {
             .to_file_iri()?)
     }
 
+    // [spec:pathos:req:windows.dirs.system-dirs]
     #[inline]
     pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_cache_dir(prefix)?
@@ -132,6 +143,7 @@ pub mod iri {
 mod tests {
     use super::*;
 
+    // [spec:pathos:req:windows.dirs.system-dirs/test]
     #[test]
     fn basic_app() {
         assert_eq!(

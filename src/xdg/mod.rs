@@ -2,12 +2,16 @@ use crate::Error;
 use std::env::{split_paths, var_os};
 use std::path::PathBuf;
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn home_dir() -> Result<PathBuf, Error> {
     #[allow(deprecated)]
     std::env::home_dir().ok_or_else(|| Error::NotFound("Home"))
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn data_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_DATA_HOME")
@@ -20,6 +24,8 @@ pub fn data_home() -> Result<PathBuf, Error> {
     }
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn config_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_CONFIG_HOME")
@@ -32,6 +38,8 @@ pub fn config_home() -> Result<PathBuf, Error> {
     }
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn data_dirs() -> Vec<PathBuf> {
     var_os("XDG_DATA_DIRS")
@@ -44,6 +52,8 @@ pub fn data_dirs() -> Vec<PathBuf> {
         })
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn config_dirs() -> Vec<PathBuf> {
     var_os("XDG_CONFIG_DIRS")
@@ -51,6 +61,8 @@ pub fn config_dirs() -> Vec<PathBuf> {
         .unwrap_or_else(|| vec![PathBuf::from("/etc/xdg/")])
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:req:xdg.base-dirs.env-fallback]
 #[inline(always)]
 pub fn cache_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_CACHE_HOME")
@@ -63,6 +75,7 @@ pub fn cache_home() -> Result<PathBuf, Error> {
     }
 }
 
+// [spec:pathos:def:xdg.base-dirs]
 #[cfg(unix)]
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RuntimeDirError {
@@ -79,6 +92,8 @@ pub enum RuntimeDirError {
     InvalidAccessMode(u32),
 }
 
+// [spec:pathos:def:xdg.base-dirs]
+// [spec:pathos:sem:xdg.base-dirs.runtime-dir]
 #[cfg(unix)]
 #[inline(always)]
 pub fn runtime_dir() -> Result<PathBuf, RuntimeDirError> {

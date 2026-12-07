@@ -1,3 +1,4 @@
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 macro_rules! static_path {
     ($directory:path, $domain:path) => {{
         static CELL: once_cell::sync::OnceCell<Result<PathBuf, $crate::Error>> =
@@ -27,10 +28,12 @@ macro_rules! static_path {
     }};
 }
 
+// [spec:pathos:def:macos.dirs]
 pub mod system;
 pub mod user;
 
 use once_cell::sync::Lazy;
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 static FILE_MANAGER: Lazy<fruity::core::Arc<fruity::foundation::NSFileManager<'_>>> =
     Lazy::new(|| fruity::foundation::NSFileManager::default_manager());

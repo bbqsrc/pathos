@@ -6,6 +6,7 @@ use std::{
 
 use once_cell::sync::OnceCell;
 
+// [spec:pathos:req:android.container.user-dirs]
 #[inline]
 pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     CONTAINER_PATH
@@ -15,16 +16,19 @@ pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
         .join(prefix)
 }
 
+// [spec:pathos:req:android.container.user-dirs]
 #[inline]
 pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     std::env::temp_dir().join(prefix)
 }
 
+// [spec:pathos:def:android.container]
 pub mod iri {
     use crate::{path::absolute::AbsolutePathBufExt, Error};
     use iref::IriBuf;
     use std::convert::TryInto;
 
+    // [spec:pathos:req:android.container.user-dirs]
     #[inline]
     pub fn app_cache_dir<P: AsRef<str>>(prefix: P) -> Result<IriBuf, Error> {
         let mut iri = IriBuf::new("container:/cache/").unwrap();
@@ -35,6 +39,7 @@ pub mod iri {
         Ok(iri)
     }
 
+    // [spec:pathos:req:android.container.user-dirs]
     #[inline]
     pub fn app_temporary_dir<P: AsRef<str>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix.as_ref())
@@ -43,8 +48,11 @@ pub mod iri {
     }
 }
 
+// [spec:pathos:def:android.container]
+// [spec:pathos:sem:android.container.init-ffi]
 pub(crate) static CONTAINER_PATH: OnceCell<PathBuf> = OnceCell::new();
 
+// [spec:pathos:sem:android.container.init-ffi]
 #[no_mangle]
 unsafe extern "C" fn pathos_set_container_path(container_path: *const c_char) {
     if container_path.is_null() {
@@ -61,6 +69,7 @@ unsafe extern "C" fn pathos_set_container_path(container_path: *const c_char) {
     log::info!("Container path set to: '{}'", path.display());
 }
 
+// [spec:pathos:sem:android.container.init-ffi]
 pub fn set_container_path(path: PathBuf) {
     let _ = CONTAINER_PATH.set(path.to_path_buf()).ok();
     log::info!("Container path set to: '{}'", path.display());

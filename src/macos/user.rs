@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 
 use crate::{AppDirs as _, Error, UserDirs};
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| Dirs::new());
 
+// [spec:pathos:def:macos.dirs]
 pub struct Dirs {
     home_dir: PathBuf,
     data_dir: &'static PathBuf,
@@ -17,6 +19,7 @@ pub struct Dirs {
     services_dir: &'static PathBuf,
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 impl Dirs {
     fn application_support_dir(&self) -> &Path {
         &self.data_dir
@@ -35,6 +38,7 @@ impl Dirs {
     }
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[cfg(target_os = "ios")]
 fn _home_dir() -> PathBuf {
     #[allow(deprecated)]
@@ -42,6 +46,7 @@ fn _home_dir() -> PathBuf {
         .expect("no container found for current app when attempting to get home dir")
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[cfg(target_os = "macos")]
 fn _home_dir() -> PathBuf {
     PathBuf::from(
@@ -52,6 +57,7 @@ fn _home_dir() -> PathBuf {
     )
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 impl UserDirs for Dirs {
     fn new() -> Result<Self, Error> {
         let home_dir = _home_dir();
@@ -88,6 +94,7 @@ impl UserDirs for Dirs {
     }
 }
 
+// [spec:pathos:def:macos.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -96,6 +103,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -160,72 +168,86 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn home_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.home_dir())
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn application_support_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.application_support_dir())
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn data_dir() -> Result<&'static Path, Error> {
     application_support_dir()
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn preferences_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.preferences_dir())
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn cache_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.cache_dir())
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn log_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.log_dir())
 }
 
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[inline]
 pub fn services_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.services_dir())
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 #[inline]
 pub fn app_data_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.data_dir().to_path_buf())
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 #[inline]
 pub fn app_config_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.config_dir().to_path_buf())
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 #[inline]
 pub fn app_log_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.log_dir().to_path_buf())
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 #[inline]
 pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.cache_dir().to_path_buf())
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs]
 #[inline]
 pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.temporary_dir().to_path_buf())
 }
 
+// [spec:pathos:def:macos.dirs]
 pub mod iri {
     use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
     use iref::IriBuf;
     use std::path::PathBuf;
 
+    // [spec:pathos:req:macos.dirs.user-app-dirs]
     #[inline]
     pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_cache_dir(prefix)?
@@ -233,6 +255,7 @@ pub mod iri {
             .to_file_iri()?)
     }
 
+    // [spec:pathos:req:macos.dirs.user-app-dirs]
     #[inline]
     pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix)?

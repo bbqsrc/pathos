@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 use crate::{AppDirs as _, Error, UserDirs};
 use once_cell::sync::Lazy;
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| Dirs::new());
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub(crate) fn home_dir() -> Result<&'static Path, Error> {
     windows_path!(windirs::FolderId::Profile)
@@ -13,12 +15,14 @@ pub(crate) fn home_dir() -> Result<&'static Path, Error> {
         .ok_or_else(|| Error::NotFound("Home"))
 }
 
+// [spec:pathos:def:windows.dirs]
 pub struct Dirs {
     home_dir: &'static Path,
     roaming_dir: PathBuf,
     local_dir: PathBuf,
 }
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 impl UserDirs for Dirs {
     fn new() -> Result<Self, Error> {
         let home_dir = match home_dir() {
@@ -49,6 +53,7 @@ impl UserDirs for Dirs {
     }
 }
 
+// [spec:pathos:def:windows.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -57,6 +62,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -121,57 +127,68 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub fn roaming_dir() -> Result<&'static Path, Error> {
     data_dir()
 }
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub fn local_dir() -> Result<&'static Path, Error> {
     cache_dir()
 }
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub fn data_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.data_dir())
 }
 
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub fn cache_dir() -> Result<&'static Path, Error> {
     dir!(|x| x.cache_dir())
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 #[inline]
 pub fn app_data_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.data_dir().to_path_buf())
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 #[inline]
 pub fn app_config_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.config_dir().to_path_buf())
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 #[inline]
 pub fn app_log_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.log_dir().to_path_buf())
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 #[inline]
 pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.cache_dir().to_path_buf())
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs]
 #[inline]
 pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
     AppDirs::new(prefix).map(|x| x.temporary_dir().to_path_buf())
 }
 
+// [spec:pathos:def:windows.dirs]
 pub mod iri {
     use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
     use iref::IriBuf;
     use std::path::PathBuf;
 
+    // [spec:pathos:req:windows.dirs.user-app-dirs]
     #[inline]
     pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_cache_dir(prefix)?
@@ -179,6 +196,7 @@ pub mod iri {
             .to_file_iri()?)
     }
 
+    // [spec:pathos:req:windows.dirs.user-app-dirs]
     #[inline]
     pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
         Ok(super::app_temporary_dir(prefix)?
@@ -193,6 +211,7 @@ mod tests {
     use crate::iri::IriBufExt;
     use crate::path::absolute::AbsolutePathBufExt;
 
+    // [spec:pathos:req:windows.dirs.user-app-dirs/test]
     #[test]
     fn basic_app() {
         let user = whoami::username();
@@ -204,6 +223,7 @@ mod tests {
         )
     }
 
+    // [spec:pathos:req:windows.dirs.user-app-dirs/test]
     #[test]
     fn basic_app2() {
         let user = whoami::username();
@@ -215,12 +235,14 @@ mod tests {
         )
     }
 
+    // [spec:pathos:req:path.absolute.validation/test]
     #[test]
     fn relative_path() {
         let badpath = PathBuf::from(r"C:Program Files\Bad Idea");
         assert!(badpath.to_absolute_path_buf().is_err())
     }
 
+    // [spec:pathos:req:path.absolute.validation/test]
     #[test]
     fn relative_path2() {
         let badpath = PathBuf::from(r"C:\Program Files\..\Bad Idea");
@@ -228,6 +250,10 @@ mod tests {
         assert!(badpath.to_absolute_path_buf().is_err())
     }
 
+    // [spec:pathos:req:path.absolute.file-iri-encoding/test]
+    // [spec:pathos:sem:path.absolute.prefix-and-root/test]
+    // [spec:pathos:req:iri.decode.file-scheme/test]
+    // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
     fn iri_file() {
         let expected = PathBuf::from(r"C:\Program Files\Bad Idea");
@@ -239,6 +265,10 @@ mod tests {
         assert_eq!(expected, iri.to_path_buf().unwrap());
     }
 
+    // [spec:pathos:req:path.absolute.file-iri-encoding/test]
+    // [spec:pathos:sem:path.absolute.prefix-and-root/test]
+    // [spec:pathos:req:iri.decode.file-scheme/test]
+    // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
     fn iri_unc_path() {
         let expected = PathBuf::from(r"\\?\C:\Program Files\Bad Idea");
@@ -253,6 +283,7 @@ mod tests {
         );
     }
 
+    // [spec:pathos:req:iri.decode.file-scheme/test]
     #[test]
     fn iri_container() {
         let expected = crate::iri::Error::InvalidScheme("container".into(), &["file"]);

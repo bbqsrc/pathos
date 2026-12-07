@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 
+// [spec:pathos:def:linux.dirs]
 pub struct AppDirs {
     data_dir: PathBuf,
     config_dir: PathBuf,
@@ -10,6 +11,7 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 impl crate::AppDirs for AppDirs {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -73,26 +75,31 @@ impl crate::AppDirs for AppDirs {
     }
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 #[inline]
 pub fn app_data_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     PathBuf::from("/usr/share/").join(prefix)
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 #[inline]
 pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     PathBuf::from("/etc/").join(prefix)
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 #[inline]
 pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     PathBuf::from("/var/cache/").join(prefix)
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 #[inline]
 pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     PathBuf::from("/var/tmp/").join(prefix)
 }
 
+// [spec:pathos:req:linux.dirs.system-fhs]
 #[inline]
 pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
     PathBuf::from("/var/log/").join(prefix)

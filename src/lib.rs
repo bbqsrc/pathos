@@ -8,9 +8,11 @@ macro_rules! dir {
     }
 }
 
+// [spec:pathos:req:core.contract.platform-reexports]
 pub mod iri;
 pub mod path;
 
+// [spec:pathos:req:core.contract.platform-reexports]
 #[cfg(any(feature = "android", target_os = "android"))]
 pub mod android;
 #[cfg(any(feature = "ios", target_os = "ios"))]
@@ -24,6 +26,7 @@ pub mod windows;
 #[cfg(any(unix, feature = "xdg"))]
 pub mod xdg;
 
+// [spec:pathos:req:core.contract.platform-reexports]
 #[cfg(target_os = "android")]
 pub use android::system;
 #[cfg(target_os = "ios")]
@@ -35,6 +38,7 @@ pub use macos::system;
 #[cfg(windows)]
 pub use windows::system;
 
+// [spec:pathos:req:core.contract.platform-reexports]
 #[cfg(target_os = "android")]
 pub use android::user;
 #[cfg(target_os = "ios")]
@@ -48,6 +52,7 @@ pub use windows::user;
 
 use std::path::{Path, PathBuf};
 
+// [spec:pathos:def:core.contract]
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Error {
     #[error("No directory found for: {0}")]
@@ -66,6 +71,7 @@ pub enum Error {
     PathNotAbsolute(#[from] crate::path::absolute::TryFromError),
 }
 
+// [spec:pathos:def:core.contract]
 pub trait AppDirs: Sized {
     fn new<P>(prefix: P) -> Result<Self, Error>
     where
@@ -78,6 +84,7 @@ pub trait AppDirs: Sized {
     fn temporary_dir(&self) -> &Path;
 }
 
+// [spec:pathos:def:core.contract]
 pub trait UserDirs: Sized {
     fn new() -> Result<Self, Error>;
     fn home_dir(&self) -> &Path;

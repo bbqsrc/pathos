@@ -10,6 +10,7 @@ use iref::IriBuf;
 use os_str_bytes::OsStrBytes;
 use percent_encoding::{percent_encode, NON_ALPHANUMERIC};
 
+// [spec:pathos:def:path.absolute]
 #[derive(Debug, Clone)]
 pub enum TryFromError {
     NotAbsolute,
@@ -29,6 +30,7 @@ impl std::fmt::Display for TryFromError {
 
 impl std::error::Error for TryFromError {}
 
+// [spec:pathos:def:path.absolute]
 #[repr(transparent)]
 #[derive(Debug)]
 pub struct AbsolutePath(OsStr);
@@ -47,6 +49,7 @@ impl<'a> From<&'a AbsolutePath> for &'a std::path::Path {
     }
 }
 
+// [spec:pathos:req:path.absolute.validation]
 impl<'a> TryFrom<&'a std::path::Path> for &'a AbsolutePath {
     type Error = TryFromError;
 
@@ -89,10 +92,12 @@ impl AbsolutePath {
     }
 }
 
+// [spec:pathos:def:path.absolute]
 #[repr(transparent)]
 #[derive(Debug, Clone)]
 pub struct AbsolutePathBuf(pub(crate) OsString);
 
+// [spec:pathos:req:path.absolute.validation]
 impl TryFrom<std::path::PathBuf> for AbsolutePathBuf {
     type Error = TryFromError;
 
@@ -143,11 +148,13 @@ impl AbsolutePathBuf {
         std::path::PathBuf::from(&self.0)
     }
 
+    // [spec:pathos:req:path.absolute.file-iri-encoding]
     pub fn to_file_iri(&self) -> Result<IriBuf, crate::iri::Error> {
         file_path(self.to_path())
     }
 }
 
+// [spec:pathos:req:path.absolute.file-iri-encoding]
 #[inline(always)]
 fn os_str_to_cow_str<'a>(os_str: &'a OsStr) -> Cow<'a, str> {
     let bytes = os_str.to_bytes();
@@ -156,6 +163,8 @@ fn os_str_to_cow_str<'a>(os_str: &'a OsStr) -> Cow<'a, str> {
     Cow::Owned(iter.to_string())
 }
 
+// [spec:pathos:req:path.absolute.file-iri-encoding]
+// [spec:pathos:sem:path.absolute.prefix-and-root]
 fn file_path<P: AsRef<std::path::Path>>(path: P) -> Result<IriBuf, crate::iri::Error> {
     use std::path::{Component, Prefix};
 
@@ -192,20 +201,24 @@ fn file_path<P: AsRef<std::path::Path>>(path: P) -> Result<IriBuf, crate::iri::E
     IriBuf::new(&input).map_err(crate::iri::Error::InvalidIri)
 }
 
+// [spec:pathos:def:path.absolute]
 pub trait AbsolutePathExt {
     fn to_absolute_path(&self) -> Result<&AbsolutePath, TryFromError>;
 }
 
+// [spec:pathos:req:path.absolute.validation]
 impl AbsolutePathExt for std::path::Path {
     fn to_absolute_path(&self) -> Result<&AbsolutePath, TryFromError> {
         self.try_into()
     }
 }
 
+// [spec:pathos:def:path.absolute]
 pub trait AbsolutePathBufExt {
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError>;
 }
 
+// [spec:pathos:req:path.absolute.validation]
 impl AbsolutePathBufExt for std::path::PathBuf {
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError> {
         self.clone().try_into()

@@ -6,10 +6,12 @@ use percent_encoding::percent_decode_str;
 
 use crate::path::absolute::AbsolutePathBuf;
 
+// [spec:pathos:def:iri.decode]
 pub trait IriBufExt {
     fn to_path_buf(&self) -> Result<PathBuf, Error>;
 }
 
+// [spec:pathos:req:iri.decode.file-scheme]
 #[cfg(not(any(target_os = "android", target_os = "ios",)))]
 impl IriBufExt for IriBuf {
     fn to_path_buf(&self) -> Result<PathBuf, Error> {
@@ -17,6 +19,7 @@ impl IriBufExt for IriBuf {
     }
 }
 
+// [spec:pathos:req:iri.decode.container-scheme]
 #[cfg(any(target_os = "android", target_os = "ios",))]
 impl IriBufExt for IriBuf {
     fn to_path_buf(&self) -> Result<PathBuf, Error> {
@@ -31,6 +34,7 @@ impl IriBufExt for IriBuf {
     }
 }
 
+// [spec:pathos:req:iri.decode.container-scheme]
 #[cfg(target_os = "android")]
 #[inline(always)]
 fn container_path() -> Result<PathBuf, Error> {
@@ -40,6 +44,7 @@ fn container_path() -> Result<PathBuf, Error> {
     Ok(p.to_path_buf())
 }
 
+// [spec:pathos:req:iri.decode.container-scheme]
 #[cfg(target_os = "ios")]
 #[inline(always)]
 fn container_path() -> Result<PathBuf, Error> {
@@ -48,6 +53,7 @@ fn container_path() -> Result<PathBuf, Error> {
         .to_path_buf())
 }
 
+// [spec:pathos:def:iri.decode]
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Error {
     #[error("Could not convert path component to UTF-8 representation.")]
@@ -75,6 +81,8 @@ pub enum Error {
     UnresolvableContainer(String),
 }
 
+// [spec:pathos:req:iri.decode.file-scheme]
+// [spec:pathos:sem:iri.decode.platform-segments]
 #[inline]
 fn resolve_file_iri(iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
     if iri.scheme() != "file" {
@@ -116,6 +124,8 @@ fn resolve_file_iri(iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
     }
 }
 
+// [spec:pathos:req:iri.decode.container-scheme]
+// [spec:pathos:sem:iri.decode.platform-segments]
 #[inline]
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn resolve_container_iri(prefix: PathBuf, iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
@@ -156,6 +166,8 @@ mod tests {
     use iref::IriBuf;
     use std::path::PathBuf;
 
+    // [spec:pathos:req:iri.decode.file-scheme/test]
+    // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
     #[cfg(unix)]
     fn file_iri() {
@@ -165,6 +177,8 @@ mod tests {
         assert_eq!(value, PathBuf::from("/Library/Caches/Pahkat"))
     }
 
+    // [spec:pathos:req:iri.decode.file-scheme/test]
+    // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
     #[cfg(windows)]
     fn file_iri() {
@@ -174,6 +188,7 @@ mod tests {
         assert_eq!(value, PathBuf::from(r"C:\ProgramData\Pahkat\cache"))
     }
 
+    // [spec:pathos:req:path.absolute.validation/test]
     #[test]
     fn iri_from_path() {
         let path = PathBuf::from("///////Library/Caches/Pahkat").to_absolute_path_buf();
