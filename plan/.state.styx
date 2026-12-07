@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-07T15:02:20.62153Z
+last_sync_at 2026-12-07T15:25:47.55731Z
 
 rule_versions (
     {id android.container, version 0}
@@ -35,15 +35,20 @@ rule_versions (
 )
 
 derived_priorities (
-    {id core, priority 0, derived_at 2026-12-07T15:01:47.723505Z}
-    {id paths.absolute, priority 1, derived_at 2026-12-07T15:01:47.723505Z}
-    {id paths.iri, priority 4, derived_at 2026-12-07T15:01:47.723505Z}
-    {id platforms.android, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
-    {id platforms.ios, priority 3, derived_at 2026-12-07T15:01:47.723505Z}
-    {id platforms.linux, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
-    {id platforms.macos, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
-    {id platforms.windows, priority 2, derived_at 2026-12-07T15:01:47.723505Z}
-    {id xdg, priority 1, derived_at 2026-12-07T15:01:47.723505Z}
+    {id v04.ci, priority 2, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.core, priority 2, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.docs, priority 8, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.modernize, priority 1, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.paths.absolute, priority 3, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.paths.iri, priority 6, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.platforms.android, priority 4, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.platforms.ios, priority 5, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.platforms.linux, priority 4, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.platforms.macos, priority 4, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.platforms.windows, priority 4, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.serde, priority 7, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.spec, priority 0, derived_at 2026-12-07T15:25:47.55731Z}
+    {id v04.xdg, priority 3, derived_at 2026-12-07T15:25:47.55731Z}
 )
 
 impl_evidence (

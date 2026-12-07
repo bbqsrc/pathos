@@ -9,10 +9,20 @@ children (
     {
         id core
         title "Core traits, errors, and platform re-exports"
+        superseded_by v04.core
         kind @feat
         implements {
             main ([spec:pathos:def:core.contract] [spec:pathos:req:core.contract.platform-reexports])
         }
+        log (
+            {
+                at 2026-12-07T15:24:38.890515Z
+                author "brendan@bbqsrc.net"
+                kind @decision
+                text "superseded by v04.core: Superseded by pathos 0.4 concrete AppDirs/UserDirs DX redesign and unified Error contract"
+                after_done true
+            }
+        )
     }
 
     {
@@ -23,6 +33,7 @@ children (
             {
                 id paths.absolute
                 title "Absolute path validation and file IRI encoding"
+                superseded_by v04.paths.absolute
                 implements {
                     main (
                         [spec:pathos:def:path.absolute]
@@ -31,12 +42,22 @@ children (
                         [spec:pathos:sem:path.absolute.prefix-and-root]
                     )
                 }
-                deps (core)
+                deps (v04.core)
+                log (
+                    {
+                        at 2026-12-07T15:24:48.813652Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.paths.absolute: Superseded by pathos 0.4 AbsolutePath full traits, std encoded bytes, and RFC 3986 IRI encoding"
+                        after_done true
+                    }
+                )
             }
 
             {
                 id paths.iri
                 title "IRI decoding and container scheme resolution"
+                superseded_by v04.paths.iri
                 implements {
                     main (
                         [spec:pathos:def:iri.decode]
@@ -45,7 +66,16 @@ children (
                         [spec:pathos:sem:iri.decode.platform-segments]
                     )
                 }
-                deps (paths.absolute platforms.android platforms.ios)
+                deps (v04.paths.absolute v04.platforms.android v04.platforms.ios)
+                log (
+                    {
+                        at 2026-12-07T15:25:13.897974Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.paths.iri: Superseded by pathos 0.4 portable to_iri() auto-container, UNC authority decode, traversal rejection, and &Iri ext"
+                        after_done true
+                    }
+                )
             }
         )
     }
@@ -58,6 +88,7 @@ children (
             {
                 id platforms.macos
                 title "macOS NSFileManager user and system directories"
+                superseded_by v04.platforms.macos
                 implements {
                     main (
                         [spec:pathos:def:macos.dirs]
@@ -66,12 +97,22 @@ children (
                         [spec:pathos:req:macos.dirs.system-dirs]
                     )
                 }
-                deps (core paths.absolute)
+                deps (v04.core v04.paths.absolute)
+                log (
+                    {
+                        at 2026-12-07T15:24:59.250224Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.platforms.macos: Superseded by pathos 0.4 objc2-foundation macOS provider with pure getters and unified system dirs"
+                        after_done true
+                    }
+                )
             }
 
             {
                 id platforms.windows
                 title "Windows Known Folders user and system directories"
+                superseded_by v04.platforms.windows
                 implements {
                     main (
                         [spec:pathos:def:windows.dirs]
@@ -80,34 +121,73 @@ children (
                         [spec:pathos:req:windows.dirs.system-dirs]
                     )
                 }
-                deps (core paths.absolute)
+                deps (v04.core v04.paths.absolute)
+                log (
+                    {
+                        at 2026-12-07T15:24:59.304484Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.platforms.windows: Superseded by pathos 0.4 Windows Known Folders provider with pure getters and pub home_dir"
+                        after_done true
+                    }
+                )
             }
 
             {
                 id platforms.linux
                 title "Linux XDG user and FHS system directories"
+                superseded_by v04.platforms.linux
                 implements {
                     main ([spec:pathos:def:linux.dirs] [spec:pathos:req:linux.dirs.user-xdg] [spec:pathos:req:linux.dirs.system-fhs])
                 }
-                deps (core xdg paths.absolute)
+                deps (v04.core v04.paths.absolute v04.xdg)
+                log (
+                    {
+                        at 2026-12-07T15:24:59.347792Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.platforms.linux: Superseded by pathos 0.4 Linux fresh XDG user dirs and fixed FHS system AppDirs"
+                        after_done true
+                    }
+                )
             }
 
             {
                 id platforms.android
                 title "Android container directories and C FFI"
+                superseded_by v04.platforms.android
                 implements {
                     main ([spec:pathos:def:android.container] [spec:pathos:sem:android.container.init-ffi] [spec:pathos:req:android.container.user-dirs])
                 }
-                deps (core paths.absolute)
+                deps (v04.core v04.paths.absolute)
+                log (
+                    {
+                        at 2026-12-07T15:24:59.391229Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.platforms.android: Superseded by pathos 0.4 Android sandbox AppDirs, Result errors, and percent-encoded container IRIs"
+                        after_done true
+                    }
+                )
             }
 
             {
                 id platforms.ios
                 title "iOS directory re-exports and container IRIs"
+                superseded_by v04.platforms.ios
                 implements {
                     main ([spec:pathos:def:ios.container] [spec:pathos:req:ios.container.iri-builders])
                 }
-                deps (core platforms.macos)
+                deps (v04.core v04.platforms.macos)
+                log (
+                    {
+                        at 2026-12-07T15:25:06.041907Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "superseded by v04.platforms.ios: Superseded by pathos 0.4 iOS pure getters, percent-encoded container IRIs, and aligned config dir"
+                        after_done true
+                    }
+                )
             }
         )
     }
@@ -115,10 +195,255 @@ children (
     {
         id xdg
         title "XDG base directories and Unix runtime directory"
+        superseded_by v04.xdg
         kind @feat
         implements {
             main ([spec:pathos:def:xdg.base-dirs] [spec:pathos:req:xdg.base-dirs.env-fallback] [spec:pathos:sem:xdg.base-dirs.runtime-dir])
         }
-        deps (core)
+        deps (v04.core)
+        log (
+            {
+                at 2026-12-07T15:24:48.759334Z
+                author "brendan@bbqsrc.net"
+                kind @decision
+                text "superseded by v04.xdg: Superseded by pathos 0.4 XDG runtime_dir and empty XDG_*_DIRS fixes"
+                after_done true
+            }
+        )
+    }
+
+    {
+        id v04
+        title "pathos 0.4 DX redesign, modernization, and bug fixes"
+        kind @feat
+        children (
+            {
+                id v04.spec
+                title "Revise and bump specs (+1) for 0.4 DX and bug-fix contract"
+                kind @docs
+            }
+
+            {
+                id v04.modernize
+                title "Edition 2024, std replacements, objc2-foundation, iref upgrade, clippy -D warnings"
+                kind @build
+                deps (v04.spec)
+            }
+
+            {
+                id v04.ci
+                title "Modernize GitHub Actions CI matrix, clippy, fmt, and iOS runner"
+                kind @ci
+                deps (v04.modernize)
+            }
+
+            {
+                id v04.core
+                title "Concrete AppDirs/UserDirs structs, pure getters, ensure_*, unified Error, BSD fallback"
+                kind @feat
+                implements {
+                    main ([spec:pathos:def:core.contract] [spec:pathos:req:core.contract.platform-reexports])
+                }
+                deps (v04.modernize)
+                log (
+                    {
+                        at 2026-12-07T15:24:38.890515Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "supersedes core: Superseded by pathos 0.4 concrete AppDirs/UserDirs DX redesign and unified Error contract"
+                    }
+                )
+            }
+
+            {
+                id v04.paths
+                title "AbsolutePath ergonomics and portable IRI conversion"
+                kind @feat
+                children (
+                    {
+                        id v04.paths.absolute
+                        title "Full AbsolutePath traits, std encoded bytes, RFC 3986 file IRI encoding, to_iri()"
+                        implements {
+                            main (
+                                [spec:pathos:def:path.absolute]
+                                [spec:pathos:req:path.absolute.validation]
+                                [spec:pathos:req:path.absolute.file-iri-encoding]
+                                [spec:pathos:sem:path.absolute.prefix-and-root]
+                            )
+                        }
+                        deps (v04.core)
+                        log (
+                            {
+                                at 2026-12-07T15:24:48.813652Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes paths.absolute: Superseded by pathos 0.4 AbsolutePath full traits, std encoded bytes, and RFC 3986 IRI encoding"
+                            }
+                        )
+                    }
+
+                    {
+                        id v04.paths.iri
+                        title "Portable to_iri() auto-container, UNC authority decode, reject traversal, &Iri ext"
+                        implements {
+                            main (
+                                [spec:pathos:def:iri.decode]
+                                [spec:pathos:req:iri.decode.file-scheme]
+                                [spec:pathos:req:iri.decode.container-scheme]
+                                [spec:pathos:sem:iri.decode.platform-segments]
+                            )
+                        }
+                        deps (v04.paths.absolute v04.platforms.android v04.platforms.ios)
+                        log (
+                            {
+                                at 2026-12-07T15:25:13.897974Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes paths.iri: Superseded by pathos 0.4 portable to_iri() auto-container, UNC authority decode, traversal rejection, and &Iri ext"
+                            }
+                        )
+                    }
+                )
+            }
+
+            {
+                id v04.platforms
+                title "OS-specific directory providers (0.4 pure, fresh, unified)"
+                kind @feat
+                children (
+                    {
+                        id v04.platforms.macos
+                        title "macOS objc2-foundation provider, pure getters, fresh lookup, unified system dirs"
+                        implements {
+                            main (
+                                [spec:pathos:def:macos.dirs]
+                                [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
+                                [spec:pathos:req:macos.dirs.user-app-dirs]
+                                [spec:pathos:req:macos.dirs.system-dirs]
+                            )
+                        }
+                        deps (v04.core v04.paths.absolute)
+                        log (
+                            {
+                                at 2026-12-07T15:24:59.250224Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes platforms.macos: Superseded by pathos 0.4 objc2-foundation macOS provider with pure getters and unified system dirs"
+                            }
+                        )
+                    }
+
+                    {
+                        id v04.platforms.windows
+                        title "Windows Known Folders (RoamingAppData/LocalAppData), pure getters, pub home_dir"
+                        implements {
+                            main (
+                                [spec:pathos:def:windows.dirs]
+                                [spec:pathos:sem:windows.dirs.known-folder-user-layout]
+                                [spec:pathos:req:windows.dirs.user-app-dirs]
+                                [spec:pathos:req:windows.dirs.system-dirs]
+                            )
+                        }
+                        deps (v04.core v04.paths.absolute)
+                        log (
+                            {
+                                at 2026-12-07T15:24:59.304484Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes platforms.windows: Superseded by pathos 0.4 Windows Known Folders provider with pure getters and pub home_dir"
+                            }
+                        )
+                    }
+
+                    {
+                        id v04.platforms.linux
+                        title "Linux fresh XDG user dirs, fixed FHS system AppDirs, user::home_dir, system::iri"
+                        implements {
+                            main ([spec:pathos:def:linux.dirs] [spec:pathos:req:linux.dirs.user-xdg] [spec:pathos:req:linux.dirs.system-fhs])
+                        }
+                        deps (v04.core v04.paths.absolute v04.xdg)
+                        log (
+                            {
+                                at 2026-12-07T15:24:59.347792Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes platforms.linux: Superseded by pathos 0.4 Linux fresh XDG user dirs and fixed FHS system AppDirs"
+                            }
+                        )
+                    }
+
+                    {
+                        id v04.platforms.android
+                        title "Android files/+cache/ AppDirs, Result on unset container, safe FFI, encoded container IRIs"
+                        implements {
+                            main ([spec:pathos:def:android.container] [spec:pathos:sem:android.container.init-ffi] [spec:pathos:req:android.container.user-dirs])
+                        }
+                        deps (v04.core v04.paths.absolute)
+                        log (
+                            {
+                                at 2026-12-07T15:24:59.391229Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes platforms.android: Superseded by pathos 0.4 Android sandbox AppDirs, Result errors, and percent-encoded container IRIs"
+                            }
+                        )
+                    }
+
+                    {
+                        id v04.platforms.ios
+                        title "iOS pure getters, percent-encoded container IRIs, aligned config dir, real tests"
+                        implements {
+                            main ([spec:pathos:def:ios.container] [spec:pathos:req:ios.container.iri-builders])
+                        }
+                        deps (v04.core v04.platforms.macos)
+                        log (
+                            {
+                                at 2026-12-07T15:25:06.041907Z
+                                author "brendan@bbqsrc.net"
+                                kind @decision
+                                text "supersedes platforms.ios: Superseded by pathos 0.4 iOS pure getters, percent-encoded container IRIs, and aligned config dir"
+                            }
+                        )
+                    }
+                )
+            }
+
+            {
+                id v04.xdg
+                title "Fix runtime_dir mode/ownership and empty XDG_*_DIRS fallback with unit tests"
+                kind @feat
+                implements {
+                    main ([spec:pathos:def:xdg.base-dirs] [spec:pathos:req:xdg.base-dirs.env-fallback] [spec:pathos:sem:xdg.base-dirs.runtime-dir])
+                }
+                deps (v04.core)
+                log (
+                    {
+                        at 2026-12-07T15:24:48.759334Z
+                        author "brendan@bbqsrc.net"
+                        kind @decision
+                        text "supersedes xdg: Superseded by pathos 0.4 XDG runtime_dir and empty XDG_*_DIRS fixes"
+                    }
+                )
+            }
+
+            {
+                id v04.serde
+                title "Optional serde feature for portable IRI path serialization"
+                kind @feat
+                deps (v04.paths.iri)
+            }
+
+            {
+                id v04.docs
+                title "Update README (0.4), crate/module rustdocs, per-OS path table, and doctests"
+                kind @docs
+                deps (
+                    v04.ci
+                    v04.platforms.linux
+                    v04.platforms.windows
+                    v04.serde
+                )
+            }
+        )
     }
 )
