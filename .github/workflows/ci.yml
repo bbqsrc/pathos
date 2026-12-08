@@ -1,57 +1,86 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  test-ios:
-    name: Tests (iOS)
-    runs-on: macos-latest
-    continue-on-error: ${{ matrix.toolchain == 'nightly' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        toolchain: [stable, beta, nightly]
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v2
-      - name: Create simulator
-        run: xcrun simctl create rust-test 'iPhone X'
-      - name: Install toolchain
-        uses: actions-rs/toolchain@v1
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          profile: minimal
-          toolchain: ${{ matrix.toolchain }}
-          target: x86_64-apple-ios
-          override: true
-      - name: Build cargo test
-        id: build
-        run: |
-          cargo test --target x86_64-apple-ios --no-run
-          test_exe=`cargo test --target x86_64-apple-ios --no-run --message-format=json | jq 'select (.executable != null) .executable'`
-          echo "::set-output name=TEST_EXE::$test_exe"
-      - name: Boot simulator
-        run: xcrun simctl boot rust-test
-      - name: Run test in simulator
-        run: xcrun simctl spawn rust-test ${{ steps.build.outputs.TEST_EXE }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+
   test:
-    name: Test Suite
+    name: Test (${{ matrix.os }}, ${{ matrix.toolchain }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.toolchain == 'nightly' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        toolchain: [stable, beta, nightly]
+        toolchain: [stable]
+        include:
+          - os: ubuntu-latest
+            toolchain: "1.89.0"
+          - os: ubuntu-latest
+            toolchain: beta
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v2
-      - name: Install toolchain
-        uses: actions-rs/toolchain@v1
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
         with:
-          profile: minimal
           toolchain: ${{ matrix.toolchain }}
-          override: true
-      - name: Run cargo test
-        uses: actions-rs/cargo@v1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test
+      - run: cargo test --all-features
+
+  cross-check:
+    name: Cross-target check (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: aarch64-linux-android
+          - os: macos-latest
+            target: aarch64-apple-ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          command: test
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --target ${{ matrix.target }} --all-features
+
+  test-ios:
+    name: Tests (iOS Simulator)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - name: Build iOS simulator tests
+        id: build
+        run: |
+          test_exe=$(cargo test --target aarch64-apple-ios-sim --no-run --message-format=json \
+            | jq -r 'select(.executable != null and .target.name == "pathos") | .executable' \
+            | head -n 1)
+          echo "test_exe=${test_exe}" >> "$GITHUB_OUTPUT"
+      - name: Run tests in iOS simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone")) | .udid] | first')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl spawn "$udid" "${{ steps.build.outputs.test_exe }}"

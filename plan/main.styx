@@ -267,6 +267,22 @@ children (
                 title "Modernize GitHub Actions CI matrix, clippy, fmt, and iOS runner"
                 kind @ci
                 deps (v04.modernize)
+                sealed true
+                log (
+                    {
+                        at 2026-12-08T11:09:37.235426Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-08T11:09:56.225641Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
             }
 
             {

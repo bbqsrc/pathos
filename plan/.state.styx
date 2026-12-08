@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:08:57.400393Z
+last_sync_at 2026-12-08T11:10:08.620797Z
 
 rule_versions (
     {id android.container, version 1}
@@ -56,6 +56,7 @@ derived_priorities (
 assertions (
     {id v04.spec, kind @complete, author "brendan@bbqsrc.net", at 2026-12-08T11:00:05.709512Z}
     {id v04.modernize, kind @complete, author "brendan@bbqsrc.net", at 2026-12-08T11:04:49.848884Z}
+    {id v04.ci, kind @complete, author "brendan@bbqsrc.net", at 2026-12-08T11:09:56.225641Z}
 )
 
 impl_evidence (
