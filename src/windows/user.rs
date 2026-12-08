@@ -1,50 +1,76 @@
-use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::path::Path;
 
-use crate::{AbsolutePathBufExt, Error};
+use windirs::FolderId;
 
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(Dirs::new);
+use crate::{AbsolutePath, AbsolutePathBuf, Error};
 
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
+use super::known_folder;
+
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
 #[inline]
-pub(crate) fn home_dir() -> Result<&'static Path, Error> {
-    windows_path!(windirs::FolderId::Profile)
-        .as_deref()
-        .ok_or(Error::NotFound("Home"))
+pub fn home_dir() -> Result<AbsolutePathBuf, Error> {
+    known_folder(FolderId::Profile, "Home")
 }
 
-// [spec:pathos:def:windows.dirs]
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
+#[inline]
+pub fn roaming_dir() -> Result<AbsolutePathBuf, Error> {
+    known_folder(FolderId::RoamingAppData, "RoamingAppData")
+}
+
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
+#[inline]
+pub fn local_dir() -> Result<AbsolutePathBuf, Error> {
+    known_folder(FolderId::LocalAppData, "LocalAppData")
+}
+
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
+#[inline]
+pub fn data_dir() -> Result<AbsolutePathBuf, Error> {
+    known_folder(FolderId::RoamingAppData, "RoamingAppData")
+}
+
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
+#[inline]
+pub fn cache_dir() -> Result<AbsolutePathBuf, Error> {
+    known_folder(FolderId::LocalAppData, "LocalAppData")
+}
+
+// [spec:pathos:def:windows.dirs+1]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dirs {
-    home_dir: &'static Path,
-    roaming_dir: PathBuf,
-    local_dir: PathBuf,
+    home_dir: AbsolutePathBuf,
+    roaming_dir: AbsolutePathBuf,
+    local_dir: AbsolutePathBuf,
 }
 
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
+// [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
 impl Dirs {
     pub fn new() -> Result<Self, Error> {
-        let home_dir = home_dir()?;
-        let appdata_dir = home_dir.join("AppData");
-        let roaming_dir = appdata_dir.join("Roaming");
-        let local_dir = appdata_dir.join("Local");
-
         Ok(Self {
-            local_dir,
-            roaming_dir,
-            home_dir,
+            home_dir: home_dir()?,
+            roaming_dir: roaming_dir()?,
+            local_dir: local_dir()?,
         })
     }
 
-    pub fn home_dir(&self) -> &Path {
-        self.home_dir
+    pub fn home_dir(&self) -> &AbsolutePath {
+        &self.home_dir
     }
 
-    pub fn data_dir(&self) -> &Path {
+    pub fn roaming_dir(&self) -> &AbsolutePath {
         &self.roaming_dir
     }
 
-    pub fn cache_dir(&self) -> &Path {
+    pub fn local_dir(&self) -> &AbsolutePath {
+        &self.local_dir
+    }
+
+    pub fn data_dir(&self) -> &AbsolutePath {
+        &self.roaming_dir
+    }
+
+    pub fn cache_dir(&self) -> &AbsolutePath {
         &self.local_dir
     }
 }
@@ -52,195 +78,90 @@ impl Dirs {
 pub(crate) fn user_dirs() -> Result<crate::UserDirs, Error> {
     let d = Dirs::new()?;
     Ok(crate::UserDirs::from_parts(
-        d.home_dir().to_path_buf().to_absolute_path_buf()?,
-        d.data_dir().to_path_buf().to_absolute_path_buf()?,
-        d.cache_dir().to_path_buf().to_absolute_path_buf()?,
+        d.home_dir,
+        d.roaming_dir,
+        d.local_dir,
     ))
 }
 
+// [spec:pathos:req:windows.dirs.user-app-dirs+1]
 pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
-    let prefix = prefix.as_ref();
+    let prefix = crate::validate_prefix(prefix.as_ref())?;
     let dirs = Dirs::new()?;
-    let data_dir = dirs.data_dir().join(prefix);
-    let cache_dir = dirs.cache_dir().join(prefix).join("cache");
+    let data_dir = dirs.data_dir().join_relative(prefix)?;
+    let config_dir = data_dir.join_relative("config")?;
+    let log_dir = data_dir.join_relative("log")?;
+    let cache_dir = dirs
+        .cache_dir()
+        .join_relative(prefix)?
+        .join_relative("cache")?;
+    let temporary_dir = cache_dir.join_relative("tmp")?;
     Ok(crate::AppDirs::from_parts(
-        data_dir.clone().to_absolute_path_buf()?,
-        data_dir.join("config").to_absolute_path_buf()?,
-        cache_dir.clone().to_absolute_path_buf()?,
-        data_dir.join("log").to_absolute_path_buf()?,
-        cache_dir.join("tmp").to_absolute_path_buf()?,
+        data_dir,
+        config_dir,
+        cache_dir,
+        log_dir,
+        temporary_dir,
     ))
 }
 
-// [spec:pathos:def:windows.dirs]
-pub struct AppDirs {
-    data_dir: PathBuf,
-    config_dir: PathBuf,
-    cache_dir: PathBuf,
-    log_dir: PathBuf,
-    temporary_dir: PathBuf,
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-impl AppDirs {
-    pub fn new<P>(prefix: P) -> Result<Self, Error>
-    where
-        P: Into<PathBuf>,
-    {
-        let prefix = prefix.into();
-        let dirs = Dirs::new()?;
-
-        let data_dir = dirs.data_dir().join(&prefix);
-        let cache_dir = dirs.cache_dir().join(&prefix).join("cache");
-
-        let user_dirs = Self {
-            config_dir: data_dir.join("config"),
-            temporary_dir: cache_dir.join("tmp"),
-            log_dir: data_dir.join("log"),
-            data_dir,
-            cache_dir,
-        };
-
-        user_dirs.create()?;
-
-        Ok(user_dirs)
-    }
-
-    pub fn create(&self) -> Result<(), Error> {
-        crate::create_all_paths([
-            self.data_dir(),
-            self.config_dir(),
-            self.cache_dir(),
-            self.temporary_dir(),
-            self.log_dir(),
-        ])
-    }
-
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
-    }
-
-    pub fn config_dir(&self) -> &Path {
-        &self.config_dir
-    }
-
-    pub fn cache_dir(&self) -> &Path {
-        &self.cache_dir
-    }
-
-    pub fn log_dir(&self) -> &Path {
-        &self.log_dir
-    }
-
-    pub fn temporary_dir(&self) -> &Path {
-        &self.temporary_dir
-    }
-}
-
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-#[inline]
-pub fn roaming_dir() -> Result<&'static Path, Error> {
-    data_dir()
-}
-
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-#[inline]
-pub fn local_dir() -> Result<&'static Path, Error> {
-    cache_dir()
-}
-
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-#[inline]
-pub fn data_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.data_dir())
-}
-
-// [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-#[inline]
-pub fn cache_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.cache_dir())
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-#[inline]
-pub fn app_data_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.data_dir().to_path_buf())
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-#[inline]
-pub fn app_config_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.config_dir().to_path_buf())
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-#[inline]
-pub fn app_log_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.log_dir().to_path_buf())
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-#[inline]
-pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.cache_dir().to_path_buf())
-}
-
-// [spec:pathos:req:windows.dirs.user-app-dirs]
-#[inline]
-pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.temporary_dir().to_path_buf())
-}
-
-// [spec:pathos:def:windows.dirs]
-pub mod iri {
-    use crate::Error;
-    use crate::path::absolute::AbsolutePathBufExt;
-    use iref::IriBuf;
-    use std::path::PathBuf;
-
-    // [spec:pathos:req:windows.dirs.user-app-dirs]
-    #[inline]
-    pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_cache_dir(prefix)?
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
-    }
-
-    // [spec:pathos:req:windows.dirs.user-app-dirs]
-    #[inline]
-    pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_temporary_dir(prefix)?
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
-    }
-}
+// [spec:pathos:def:windows.dirs+1]
+// [spec:pathos:req:windows.dirs.user-app-dirs+1]
+crate::define_app_dir_shorthands!();
 
 #[cfg(all(windows, test))]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::iri::IriBufExt;
     use crate::path::absolute::AbsolutePathBufExt;
 
-    // [spec:pathos:req:windows.dirs.user-app-dirs/test]
+    // [spec:pathos:def:windows.dirs+1/test]
+    // [spec:pathos:sem:windows.dirs.known-folder-user-layout+1/test]
     #[test]
-    fn basic_app() {
-        let expected = home_dir().unwrap();
-
-        assert_eq!(
-            app_temporary_dir("Special Company/Bad App").unwrap(),
-            expected.join("AppData/Local/Special Company/Bad App/cache/tmp")
-        )
+    fn user_base_dirs_resolve_known_folders() {
+        let dirs = Dirs::new().unwrap();
+        assert_eq!(dirs, dirs.clone());
+        assert_eq!(dirs.home_dir(), home_dir().unwrap().as_ref());
+        assert_eq!(dirs.roaming_dir(), roaming_dir().unwrap().as_ref());
+        assert_eq!(dirs.data_dir(), data_dir().unwrap().as_ref());
+        assert_eq!(dirs.local_dir(), local_dir().unwrap().as_ref());
+        assert_eq!(dirs.cache_dir(), cache_dir().unwrap().as_ref());
     }
 
-    // [spec:pathos:req:windows.dirs.user-app-dirs/test]
+    // [spec:pathos:req:windows.dirs.user-app-dirs+1/test]
+    #[test]
+    fn basic_app() {
+        let prefix = "Special Company/Bad App";
+        let app = AppDirs::new(prefix).unwrap();
+        assert_eq!(app, app.clone());
+        assert!(!app.temporary_dir().exists());
+        assert_eq!(
+            app_temporary_dir(prefix).unwrap(),
+            local_dir()
+                .unwrap()
+                .join_relative("Special Company/Bad App/cache/tmp")
+                .unwrap()
+        );
+    }
+
+    // [spec:pathos:req:windows.dirs.user-app-dirs+1/test]
     #[test]
     fn basic_app2() {
-        let expected = home_dir().unwrap();
-
+        let prefix = "Special Company/Bad App";
         assert_eq!(
-            app_data_dir("Special Company/Bad App").unwrap(),
-            expected.join("AppData/Roaming/Special Company/Bad App/")
-        )
+            app_data_dir(prefix).unwrap(),
+            roaming_dir()
+                .unwrap()
+                .join_relative("Special Company/Bad App")
+                .unwrap()
+        );
+        assert!(iri::app_data_dir(prefix).is_ok());
+        assert!(iri::app_config_dir(prefix).is_ok());
+        assert!(iri::app_cache_dir(prefix).is_ok());
+        assert!(iri::app_log_dir(prefix).is_ok());
+        assert!(iri::app_temporary_dir(prefix).is_ok());
     }
 
     // [spec:pathos:req:path.absolute.validation+1/test]
@@ -269,7 +190,7 @@ mod tests {
             .unwrap()
             .to_file_iri()
             .unwrap();
-        assert_eq!(expected, iri.to_path_buf().unwrap());
+        assert_eq!(expected, IriBufExt::to_path_buf(&iri).unwrap());
     }
 
     // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
@@ -286,7 +207,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             PathBuf::from(r"C:\Program Files\Bad Idea"),
-            iri.to_path_buf().unwrap()
+            IriBufExt::to_path_buf(&iri).unwrap()
         );
     }
 
@@ -301,7 +222,7 @@ mod tests {
 
         assert_eq!(
             std::mem::discriminant(&expected),
-            std::mem::discriminant(&iri.to_path_buf().unwrap_err())
+            std::mem::discriminant(&IriBufExt::to_path_buf(&iri).unwrap_err())
         );
     }
 }

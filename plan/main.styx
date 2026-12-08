@@ -421,6 +421,13 @@ children (
                                 kind @decision
                                 text "supersedes platforms.windows: Superseded by pathos 0.4 Windows Known Folders provider with pure getters and pub home_dir"
                             }
+
+                            {
+                                at 2026-12-08T11:14:47.885693Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
 
