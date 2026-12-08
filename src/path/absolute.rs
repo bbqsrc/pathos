@@ -1,3 +1,6 @@
+//! Validated absolute path types ([`AbsolutePath`] and [`AbsolutePathBuf`])
+//! that guarantee paths are absolute and free of `.` / `..` relative segments.
+
 use std::{
     borrow::{Borrow, Cow},
     convert::{TryFrom, TryInto},
@@ -17,11 +20,14 @@ pub(crate) const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'_')
     .remove(b'~');
 
+/// Error returned when a path fails absolute-path validation.
 // [spec:pathos:def:path.absolute+1]
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TryFromError {
+    /// The input path was not absolute on the current platform.
     NotAbsolute,
+    /// The input path contained `.`, `..`, or non-normal relative components.
     ContainsRelComponents,
 }
 
@@ -38,6 +44,22 @@ impl fmt::Display for TryFromError {
 
 impl std::error::Error for TryFromError {}
 
+/// Borrowed slice of a validated absolute path (analogous to [`Path`]).
+///
+/// Guaranteed to be absolute and contain no `.` or `..` components.
+///
+/// ```
+/// use std::path::Path;
+/// use pathos::AbsolutePathExt;
+///
+/// #[cfg(unix)]
+/// {
+///     let abs = Path::new("/tmp/my-app").to_absolute_path()?;
+///     let child = abs.join_relative("data/settings.toml")?;
+///     assert_eq!(child.to_file_iri()?.as_str(), "file:///tmp/my-app/data/settings.toml");
+/// }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 // [spec:pathos:def:path.absolute+1]
 #[repr(transparent)]
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -115,18 +137,25 @@ impl AbsolutePath {
         unsafe { &*(s.as_ref() as *const OsStr as *const AbsolutePath) }
     }
 
+    /// Returns this path as a standard [`Path`] slice.
     pub fn to_path(&self) -> &Path {
         Path::new(&self.0)
     }
 
+    /// Allocates a standard owned [`PathBuf`] copy of this path.
     pub fn to_path_buf(&self) -> PathBuf {
         PathBuf::from(&self.0)
     }
 
+    /// Clones this borrowed path into an owned [`AbsolutePathBuf`].
     pub fn to_absolute_path_buf(&self) -> AbsolutePathBuf {
         AbsolutePathBuf(self.0.to_os_string())
     }
 
+    /// Appends a relative path composed strictly of normal segments.
+    ///
+    /// Rejects rooted paths, prefixes, `.`, and `..` components with
+    /// [`TryFromError::ContainsRelComponents`].
     // [spec:pathos:req:path.absolute.validation+1]
     pub fn join_relative<P: AsRef<Path>>(&self, path: P) -> Result<AbsolutePathBuf, TryFromError> {
         let rel = path.as_ref();
@@ -137,16 +166,20 @@ impl AbsolutePath {
         Ok(AbsolutePathBuf(joined.into_os_string()))
     }
 
+    /// Encodes this path as an RFC 3986 `file:` IRI.
     // [spec:pathos:req:path.absolute.file-iri-encoding+1]
     pub fn to_file_iri(&self) -> Result<IriBuf, crate::iri::Error> {
         file_path(self.to_path())
     }
 
+    /// Encodes this path as a portable IRI: `container:` when inside the
+    /// active Android or iOS app container, and `file:` otherwise.
     pub fn to_iri(&self) -> Result<IriBuf, crate::iri::Error> {
         crate::iri::encode_portable_iri(self)
     }
 }
 
+/// Owned, validated absolute path (analogous to [`PathBuf`]).
 // [spec:pathos:def:path.absolute+1]
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

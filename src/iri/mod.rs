@@ -1,3 +1,23 @@
+//! Portable `file:` and `container:` IRI decoding helpers.
+//!
+//! Implementors of [`IriExt`] (`iref::Iri` and `iref::IriBuf`) convert
+//! percent-encoded `file:` IRIs — and `container:` IRIs on Android and iOS —
+//! into validated [`AbsolutePathBuf`] or [`PathBuf`] values, rejecting `.` /
+//! `..` traversal segments and embedded NUL bytes.
+//!
+//! ```
+//! use pathos::iref::Iri;
+//! use pathos::IriExt;
+//!
+//! #[cfg(unix)]
+//! {
+//!     let iri = Iri::new("file:///tmp/my%20app/data.db")?;
+//!     let path = iri.to_absolute_path_buf()?;
+//!     assert_eq!(path.to_path(), std::path::Path::new("/tmp/my app/data.db"));
+//! }
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+
 use std::{
     borrow::Cow,
     ffi::OsString,
@@ -9,16 +29,20 @@ use percent_encoding::percent_decode_str;
 
 use crate::path::absolute::{AbsolutePath, AbsolutePathBuf, TryFromError, encode_path_segment};
 
+/// Extension methods for decoding borrowed or owned IRIs into native paths.
 // [spec:pathos:def:iri.decode+1]
 pub trait IriExt {
+    /// Decodes the IRI into a validated [`AbsolutePathBuf`].
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, Error>;
 
+    /// Decodes the IRI into a standard [`PathBuf`].
     fn to_path_buf(&self) -> Result<PathBuf, Error> {
         self.to_absolute_path_buf()
             .map(AbsolutePathBuf::into_path_buf)
     }
 }
 
+/// Compatibility supertrait implemented for all [`IriExt`] types.
 // [spec:pathos:def:iri.decode+1]
 pub trait IriBufExt: IriExt {}
 
@@ -104,6 +128,7 @@ fn encode_portable_iri_with_container(
     path.to_file_iri()
 }
 
+/// Errors produced when encoding or decoding portable path IRIs.
 // [spec:pathos:def:iri.decode+1]
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

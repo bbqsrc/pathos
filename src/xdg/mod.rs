@@ -1,3 +1,7 @@
+//! XDG Base Directory Specification resolution (`XDG_DATA_HOME`,
+//! `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`, `XDG_DATA_DIRS`,
+//! and `XDG_CONFIG_DIRS`).
+
 use std::env::{split_paths, var_os};
 use std::ffi::OsString;
 use std::path::PathBuf;

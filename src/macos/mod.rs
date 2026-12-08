@@ -1,3 +1,5 @@
+//! macOS user and system directory resolution backed by `NSFileManager`.
+
 use std::path::PathBuf;
 
 use objc2_foundation::{NSFileManager, NSSearchPathDirectory, NSSearchPathDomainMask};

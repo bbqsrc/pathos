@@ -1,3 +1,5 @@
+//! Serde wrapper serializing absolute paths as portable `file:` / `container:` IRIs.
+
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
@@ -9,12 +11,31 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::iri::IriExt;
 use crate::path::absolute::{AbsolutePath, AbsolutePathBuf, TryFromError};
 
+/// Transparent wrapper around [`AbsolutePathBuf`] that serializes via
+/// [`AbsolutePath::to_iri`] and deserializes via [`IriExt::to_absolute_path_buf`].
+///
+/// ```
+/// use std::path::PathBuf;
+/// use pathos::PortablePath;
+///
+/// #[cfg(unix)]
+/// {
+///     let path = PortablePath::try_from(PathBuf::from("/tmp/my-app/config.toml"))?;
+///     let json = serde_json::to_string(&path)?;
+///     assert_eq!(json, "\"file:///tmp/my-app/config.toml\"");
+///
+///     let roundtrip: PortablePath = serde_json::from_str(&json)?;
+///     assert_eq!(roundtrip, path);
+/// }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 // [spec:pathos:def:serde.portable-path]
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PortablePath(AbsolutePathBuf);
 
 impl PortablePath {
+    /// Consumes the wrapper and returns the inner [`AbsolutePathBuf`].
     #[inline]
     pub fn into_inner(self) -> AbsolutePathBuf {
         self.0

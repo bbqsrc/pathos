@@ -1,3 +1,5 @@
+//! Windows user and system directory resolution backed by Known Folders.
+
 use windirs::FolderId;
 
 use crate::{AbsolutePathBuf, AbsolutePathBufExt, Error};

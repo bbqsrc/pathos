@@ -1,3 +1,34 @@
+//! Cross-platform OS user and system directory resolution with strongly typed
+//! absolute paths and portable `file:` / `container:` IRIs.
+//!
+//! # Quick Start
+//!
+//! Resolve per-application directories with [`AppDirs::user`] or
+//! [`AppDirs::system`], or user base directories with [`UserDirs::new`]. Path
+//! getters perform no filesystem writes; call [`AppDirs::ensure_cache_dir`] (or
+//! [`AppDirs::create_all`]) when you want directories materialized on disk.
+//!
+//! ```
+//! use pathos::{AppDirs, IriExt, UserDirs};
+//!
+//! let dirs = AppDirs::user("pathos-doctest")?;
+//! assert!(dirs.data_dir().is_absolute());
+//!
+//! let iri = dirs.data_iri()?;
+//! let decoded = iri.to_absolute_path_buf()?;
+//! assert_eq!(&*decoded, dirs.data_dir());
+//!
+//! let user = UserDirs::new()?;
+//! assert!(user.home_dir().is_absolute());
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # Platform Modules
+//!
+//! [`user`] and [`system`] re-export the host platform's modules. Platform
+//! specifics live under `macos`, `windows`, `linux`, `ios`, `android`, and
+//! `xdg` (when enabled for the target or via Cargo features).
+
 #![deny(rust_2018_idioms)]
 
 pub use iref;
@@ -179,22 +210,28 @@ use std::sync::Arc;
 
 use iref::IriBuf;
 
+/// Unified error type returned by directory resolution and creation APIs.
 // [spec:pathos:def:core.contract+1]
 #[non_exhaustive]
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Error {
+    /// The platform could not locate the requested standard directory.
     #[error("No directory found for: {0}")]
     NotFound(&'static str),
 
+    /// Creating a directory or applying its permissions failed.
     #[error("Failed to create directory for path: '{}'", .1.display())]
     CreateDirectoryFailed(#[source] Arc<std::io::Error>, PathBuf),
 
+    /// Converting a path to or from a portable IRI failed.
     #[error("Failed to convert path to IRI: {0}")]
     IriConversionFailed(#[from] crate::iri::Error),
 
+    /// A resolved path or relative prefix violated absolute-path invariants.
     #[error("Path not absolute: {0}")]
     PathNotAbsolute(#[from] crate::path::absolute::TryFromError),
 
+    /// An Android API was called before setting the application container root.
     #[error("Android container path has not been initialized")]
     ContainerNotInitialized,
 }
@@ -230,6 +267,12 @@ pub(crate) fn validate_prefix(prefix: &Path) -> Result<&Path, Error> {
     Ok(prefix)
 }
 
+/// Resolved set of per-application directories (`data`, `config`, `cache`,
+/// `log`, and `temporary`).
+///
+/// Construct via [`AppDirs::user`] or [`AppDirs::system`]. Getters return
+/// borrowed [`AbsolutePath`] values without touching the filesystem; use the
+/// `ensure_*` methods or [`AppDirs::create_all`] to create directories on disk.
 // [spec:pathos:def:core.contract+1]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppDirs {
@@ -259,36 +302,49 @@ impl AppDirs {
         }
     }
 
+    /// Resolves user-scoped application directories for `prefix`.
+    ///
+    /// Rejects absolute paths and `.` / `..` traversal components in `prefix`.
     pub fn user<P: AsRef<Path>>(prefix: P) -> Result<Self, Error> {
         let prefix = validate_prefix(prefix.as_ref())?;
         crate::user::app_dirs(prefix)
     }
 
+    /// Resolves system-scoped application directories for `prefix`.
+    ///
+    /// Rejects absolute paths and `.` / `..` traversal components in `prefix`.
     pub fn system<P: AsRef<Path>>(prefix: P) -> Result<Self, Error> {
         let prefix = validate_prefix(prefix.as_ref())?;
         crate::system::app_dirs(prefix)
     }
 
+    /// Returns the application data directory path.
     pub fn data_dir(&self) -> &AbsolutePath {
         &self.data_dir
     }
 
+    /// Returns the application configuration directory path.
     pub fn config_dir(&self) -> &AbsolutePath {
         &self.config_dir
     }
 
+    /// Returns the application cache directory path.
     pub fn cache_dir(&self) -> &AbsolutePath {
         &self.cache_dir
     }
 
+    /// Returns the application log directory path.
     pub fn log_dir(&self) -> &AbsolutePath {
         &self.log_dir
     }
 
+    /// Returns the application temporary directory path.
     pub fn temporary_dir(&self) -> &AbsolutePath {
         &self.temporary_dir
     }
 
+    /// Creates all five application directories on disk, setting mode `0o700`
+    /// on the temporary directory on Unix targets.
     pub fn create_all(&self) -> Result<(), Error> {
         ensure_dir(self.data_dir(), false)?;
         ensure_dir(self.config_dir(), false)?;
@@ -298,47 +354,59 @@ impl AppDirs {
         Ok(())
     }
 
+    /// Creates the data directory on disk if missing and returns its path.
     pub fn ensure_data_dir(&self) -> Result<&AbsolutePath, Error> {
         ensure_dir(self.data_dir(), false)
     }
 
+    /// Creates the configuration directory on disk if missing and returns its path.
     pub fn ensure_config_dir(&self) -> Result<&AbsolutePath, Error> {
         ensure_dir(self.config_dir(), false)
     }
 
+    /// Creates the cache directory on disk if missing and returns its path.
     pub fn ensure_cache_dir(&self) -> Result<&AbsolutePath, Error> {
         ensure_dir(self.cache_dir(), false)
     }
 
+    /// Creates the log directory on disk if missing and returns its path.
     pub fn ensure_log_dir(&self) -> Result<&AbsolutePath, Error> {
         ensure_dir(self.log_dir(), false)
     }
 
+    /// Creates the temporary directory on disk (mode `0o700` on Unix) and returns its path.
     pub fn ensure_temporary_dir(&self) -> Result<&AbsolutePath, Error> {
         ensure_dir(self.temporary_dir(), true)
     }
 
+    /// Encodes [`AppDirs::data_dir`] as a portable `file:` or `container:` IRI.
     pub fn data_iri(&self) -> Result<IriBuf, Error> {
         Ok(self.data_dir().to_iri()?)
     }
 
+    /// Encodes [`AppDirs::config_dir`] as a portable `file:` or `container:` IRI.
     pub fn config_iri(&self) -> Result<IriBuf, Error> {
         Ok(self.config_dir().to_iri()?)
     }
 
+    /// Encodes [`AppDirs::cache_dir`] as a portable `file:` or `container:` IRI.
     pub fn cache_iri(&self) -> Result<IriBuf, Error> {
         Ok(self.cache_dir().to_iri()?)
     }
 
+    /// Encodes [`AppDirs::log_dir`] as a portable `file:` or `container:` IRI.
     pub fn log_iri(&self) -> Result<IriBuf, Error> {
         Ok(self.log_dir().to_iri()?)
     }
 
+    /// Encodes [`AppDirs::temporary_dir`] as a portable `file:` or `container:` IRI.
     pub fn temporary_iri(&self) -> Result<IriBuf, Error> {
         Ok(self.temporary_dir().to_iri()?)
     }
 }
 
+/// Resolved base user directories (`home`, `data`, and `cache`) for the
+/// current platform.
 // [spec:pathos:def:core.contract+1]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserDirs {
@@ -362,6 +430,7 @@ impl UserDirs {
         }
     }
 
+    /// Resolves base user directories fresh from the operating system or environment.
     pub fn new() -> Result<Self, Error> {
         #[cfg(target_os = "android")]
         return crate::android::user::user_dirs();
@@ -378,14 +447,17 @@ impl UserDirs {
         return crate::linux::user::user_dirs();
     }
 
+    /// Returns the user's home (or mobile container root) directory.
     pub fn home_dir(&self) -> &AbsolutePath {
         &self.home_dir
     }
 
+    /// Returns the user's base data directory.
     pub fn data_dir(&self) -> &AbsolutePath {
         &self.data_dir
     }
 
+    /// Returns the user's base cache directory.
     pub fn cache_dir(&self) -> &AbsolutePath {
         &self.cache_dir
     }

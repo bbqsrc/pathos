@@ -565,6 +565,22 @@ children (
                     v04.platforms.windows
                     v04.serde
                 )
+                sealed true
+                log (
+                    {
+                        at 2026-12-08T11:23:08.828366Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-08T11:25:33.065686Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
             }
         )
     }
