@@ -117,15 +117,6 @@ macro_rules! define_app_dir_shorthands {
 }
 pub(crate) use define_app_dir_shorthands;
 
-#[allow(unused_macros)]
-macro_rules! dir {
-    (| $x:ident | $($input:tt)*) => {
-        DIRS.as_ref()
-            .map(|$x| $($input)*)
-            .map_err(|e| e.clone())
-    }
-}
-
 // [spec:pathos:req:core.contract.platform-reexports+1]
 pub mod iri;
 pub mod path;
@@ -221,15 +212,6 @@ pub(crate) fn ensure_dir(path: &AbsolutePath, private_mode: bool) -> Result<&Abs
     let _ = private_mode;
 
     Ok(path)
-}
-
-#[allow(dead_code)]
-pub(crate) fn create_all_paths(dirs: [&Path; 5]) -> Result<(), Error> {
-    for dir in dirs {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
-    }
-    Ok(())
 }
 
 pub(crate) fn validate_prefix(prefix: &Path) -> Result<&Path, Error> {

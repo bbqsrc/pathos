@@ -445,6 +445,13 @@ children (
                                 kind @decision
                                 text "supersedes platforms.linux: Superseded by pathos 0.4 Linux fresh XDG user dirs and fixed FHS system AppDirs"
                             }
+
+                            {
+                                at 2026-12-08T11:15:49.030875Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
 

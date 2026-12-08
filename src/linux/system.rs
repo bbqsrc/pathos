@@ -2,108 +2,91 @@ use std::path::{Path, PathBuf};
 
 use crate::{AbsolutePathBufExt, Error};
 
-// [spec:pathos:def:linux.dirs]
-pub struct AppDirs {
-    data_dir: PathBuf,
-    config_dir: PathBuf,
-    cache_dir: PathBuf,
-    log_dir: PathBuf,
-    temporary_dir: PathBuf,
-}
-
-#[allow(dead_code)]
+// [spec:pathos:req:linux.dirs.system-fhs+1]
 pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
-    let prefix = prefix.as_ref();
+    let prefix = crate::validate_prefix(prefix.as_ref())?;
+    let data_dir = PathBuf::from("/usr/share")
+        .into_absolute_path_buf()?
+        .join_relative(prefix)?;
+    let config_dir = PathBuf::from("/etc")
+        .into_absolute_path_buf()?
+        .join_relative(prefix)?;
+    let cache_dir = PathBuf::from("/var/cache")
+        .into_absolute_path_buf()?
+        .join_relative(prefix)?;
+    let temporary_dir = PathBuf::from("/var/tmp")
+        .into_absolute_path_buf()?
+        .join_relative(prefix)?;
+    let log_dir = PathBuf::from("/var/log")
+        .into_absolute_path_buf()?
+        .join_relative(prefix)?;
     Ok(crate::AppDirs::from_parts(
-        app_data_dir(prefix).to_absolute_path_buf()?,
-        app_config_dir(prefix).to_absolute_path_buf()?,
-        app_cache_dir(prefix).to_absolute_path_buf()?,
-        app_log_dir(prefix).to_absolute_path_buf()?,
-        app_temporary_dir(prefix).to_absolute_path_buf()?,
+        data_dir,
+        config_dir,
+        cache_dir,
+        log_dir,
+        temporary_dir,
     ))
 }
 
-// [spec:pathos:req:linux.dirs.system-fhs]
-impl AppDirs {
-    pub fn new<P>(prefix: P) -> Result<Self, Error>
-    where
-        P: Into<PathBuf>,
-    {
-        let prefix = prefix.into();
+// [spec:pathos:def:linux.dirs+1]
+// [spec:pathos:req:linux.dirs.system-fhs+1]
+crate::define_app_dir_shorthands!();
 
-        let data_dir = app_data_dir(&prefix);
-        let cache_dir = app_cache_dir(&prefix);
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
 
-        let user_dirs = Self {
-            config_dir: data_dir.join("config"),
-            temporary_dir: cache_dir.join("tmp"),
-            log_dir: app_log_dir(&prefix),
-            data_dir,
-            cache_dir,
-        };
+    // [spec:pathos:req:linux.dirs.system-fhs+1/test]
+    #[test]
+    fn linux_system_dirs_match_fhs_and_are_pure() {
+        let prefix = "pathos-fhs-test";
+        let app = AppDirs::new(prefix).unwrap();
+        assert_eq!(app, app.clone());
+        assert_eq!(
+            app.data_dir().to_path(),
+            Path::new("/usr/share/pathos-fhs-test")
+        );
+        assert_eq!(
+            app.config_dir().to_path(),
+            Path::new("/etc/pathos-fhs-test")
+        );
+        assert_eq!(
+            app.cache_dir().to_path(),
+            Path::new("/var/cache/pathos-fhs-test")
+        );
+        assert_eq!(
+            app.temporary_dir().to_path(),
+            Path::new("/var/tmp/pathos-fhs-test")
+        );
+        assert_eq!(
+            app.log_dir().to_path(),
+            Path::new("/var/log/pathos-fhs-test")
+        );
+        assert!(!app.data_dir().exists());
 
-        user_dirs.create()?;
+        assert_eq!(app.data_dir(), app_data_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.config_dir(), app_config_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.cache_dir(), app_cache_dir(prefix).unwrap().as_ref());
+        assert_eq!(
+            app.temporary_dir(),
+            app_temporary_dir(prefix).unwrap().as_ref()
+        );
+        assert_eq!(app.log_dir(), app_log_dir(prefix).unwrap().as_ref());
 
-        Ok(user_dirs)
+        assert_eq!(app.data_iri().unwrap(), iri::app_data_dir(prefix).unwrap());
+        assert_eq!(
+            app.config_iri().unwrap(),
+            iri::app_config_dir(prefix).unwrap()
+        );
+        assert_eq!(
+            app.cache_iri().unwrap(),
+            iri::app_cache_dir(prefix).unwrap()
+        );
+        assert_eq!(app.log_iri().unwrap(), iri::app_log_dir(prefix).unwrap());
+        assert_eq!(
+            app.temporary_iri().unwrap(),
+            iri::app_temporary_dir(prefix).unwrap()
+        );
     }
-
-    pub fn create(&self) -> Result<(), Error> {
-        crate::create_all_paths([
-            self.data_dir(),
-            self.config_dir(),
-            self.cache_dir(),
-            self.temporary_dir(),
-            self.log_dir(),
-        ])
-    }
-
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
-    }
-
-    pub fn config_dir(&self) -> &Path {
-        &self.config_dir
-    }
-
-    pub fn cache_dir(&self) -> &Path {
-        &self.cache_dir
-    }
-
-    pub fn log_dir(&self) -> &Path {
-        &self.log_dir
-    }
-
-    pub fn temporary_dir(&self) -> &Path {
-        &self.temporary_dir
-    }
-}
-
-// [spec:pathos:req:linux.dirs.system-fhs]
-#[inline]
-pub fn app_data_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    PathBuf::from("/usr/share/").join(prefix)
-}
-
-// [spec:pathos:req:linux.dirs.system-fhs]
-#[inline]
-pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    PathBuf::from("/etc/").join(prefix)
-}
-
-// [spec:pathos:req:linux.dirs.system-fhs]
-#[inline]
-pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    PathBuf::from("/var/cache/").join(prefix)
-}
-
-// [spec:pathos:req:linux.dirs.system-fhs]
-#[inline]
-pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    PathBuf::from("/var/tmp/").join(prefix)
-}
-
-// [spec:pathos:req:linux.dirs.system-fhs]
-#[inline]
-pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    PathBuf::from("/var/log/").join(prefix)
 }
