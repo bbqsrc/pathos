@@ -1,22 +1,32 @@
 use std::{
-    borrow::Cow,
+    borrow::{Borrow, Cow},
     convert::{TryFrom, TryInto},
     ffi::{OsStr, OsString},
+    fmt,
     ops::Deref,
+    path::{Component, Path, PathBuf, Prefix},
 };
 
 use iref::IriBuf;
-use percent_encoding::{NON_ALPHANUMERIC, percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_encode};
 
-// [spec:pathos:def:path.absolute]
-#[derive(Debug, Clone)]
+// RFC 3986 unreserved characters (`ALPHA / DIGIT / "-" / "." / "_" / "~"`) remain unencoded.
+pub(crate) const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
+// [spec:pathos:def:path.absolute+1]
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TryFromError {
     NotAbsolute,
     ContainsRelComponents,
 }
 
-impl std::fmt::Display for TryFromError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for TryFromError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TryFromError::NotAbsolute => f.write_str("path not absolute"),
             TryFromError::ContainsRelComponents => {
@@ -28,52 +38,74 @@ impl std::fmt::Display for TryFromError {
 
 impl std::error::Error for TryFromError {}
 
-// [spec:pathos:def:path.absolute]
+// [spec:pathos:def:path.absolute+1]
 #[repr(transparent)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AbsolutePath(OsStr);
 
 impl Deref for AbsolutePath {
-    type Target = std::path::Path;
+    type Target = Path;
 
     fn deref(&self) -> &Self::Target {
-        std::path::Path::new(&self.0)
+        Path::new(&self.0)
     }
 }
 
-impl AsRef<std::path::Path> for AbsolutePath {
-    fn as_ref(&self) -> &std::path::Path {
-        self.to_path()
+impl AsRef<Path> for AbsolutePath {
+    fn as_ref(&self) -> &Path {
+        Path::new(&self.0)
     }
 }
 
-impl<'a> From<&'a AbsolutePath> for &'a std::path::Path {
+impl AsRef<OsStr> for AbsolutePath {
+    fn as_ref(&self) -> &OsStr {
+        &self.0
+    }
+}
+
+impl ToOwned for AbsolutePath {
+    type Owned = AbsolutePathBuf;
+
+    fn to_owned(&self) -> Self::Owned {
+        AbsolutePathBuf(self.0.to_os_string())
+    }
+}
+
+impl fmt::Display for AbsolutePath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.to_path().display().fmt(f)
+    }
+}
+
+impl<'a> From<&'a AbsolutePath> for &'a Path {
     fn from(abs_path: &'a AbsolutePath) -> Self {
-        std::path::Path::new(&abs_path.0)
+        Path::new(&abs_path.0)
     }
 }
 
-// [spec:pathos:req:path.absolute.validation]
-impl<'a> TryFrom<&'a std::path::Path> for &'a AbsolutePath {
+// [spec:pathos:req:path.absolute.validation+1]
+impl<'a> TryFrom<&'a Path> for &'a AbsolutePath {
     type Error = TryFromError;
 
-    fn try_from(value: &'a std::path::Path) -> Result<Self, Self::Error> {
-        use std::path::Component;
-
-        if !value.is_absolute() {
-            return Err(TryFromError::NotAbsolute);
-        }
-
-        let has_rel_components = value
-            .components()
-            .any(|x| matches!(x, Component::CurDir | Component::ParentDir));
-
-        if has_rel_components {
-            return Err(TryFromError::ContainsRelComponents);
-        }
-
+    fn try_from(value: &'a Path) -> Result<Self, Self::Error> {
+        validate_absolute(value)?;
         Ok(AbsolutePath::new_unchecked(value))
     }
+}
+
+fn validate_absolute(value: &Path) -> Result<(), TryFromError> {
+    if !value.is_absolute() {
+        return Err(TryFromError::NotAbsolute);
+    }
+
+    if value
+        .components()
+        .any(|x| matches!(x, Component::CurDir | Component::ParentDir))
+    {
+        return Err(TryFromError::ContainsRelComponents);
+    }
+
+    Ok(())
 }
 
 impl AbsolutePath {
@@ -83,64 +115,56 @@ impl AbsolutePath {
         unsafe { &*(s.as_ref() as *const OsStr as *const AbsolutePath) }
     }
 
-    pub fn to_path(&self) -> &std::path::Path {
-        std::path::Path::new(&self.0)
+    pub fn to_path(&self) -> &Path {
+        Path::new(&self.0)
     }
 
-    pub fn to_path_buf(&self) -> std::path::PathBuf {
-        std::path::PathBuf::from(&self.0)
+    pub fn to_path_buf(&self) -> PathBuf {
+        PathBuf::from(&self.0)
     }
 
     pub fn to_absolute_path_buf(&self) -> AbsolutePathBuf {
         AbsolutePathBuf(self.0.to_os_string())
     }
 
+    // [spec:pathos:req:path.absolute.validation+1]
+    pub fn join_relative<P: AsRef<Path>>(&self, path: P) -> Result<AbsolutePathBuf, TryFromError> {
+        let rel = path.as_ref();
+        if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+            return Err(TryFromError::ContainsRelComponents);
+        }
+        let joined = self.to_path().join(rel);
+        Ok(AbsolutePathBuf(joined.into_os_string()))
+    }
+
+    // [spec:pathos:req:path.absolute.file-iri-encoding+1]
     pub fn to_file_iri(&self) -> Result<IriBuf, crate::iri::Error> {
         file_path(self.to_path())
     }
 
     pub fn to_iri(&self) -> Result<IriBuf, crate::iri::Error> {
-        self.to_file_iri()
+        crate::iri::encode_portable_iri(self)
     }
 }
 
-// [spec:pathos:def:path.absolute]
+// [spec:pathos:def:path.absolute+1]
 #[repr(transparent)]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AbsolutePathBuf(pub(crate) OsString);
 
-impl AsRef<AbsolutePath> for AbsolutePathBuf {
-    fn as_ref(&self) -> &AbsolutePath {
-        self
-    }
-}
-
-// [spec:pathos:req:path.absolute.validation]
-impl TryFrom<std::path::PathBuf> for AbsolutePathBuf {
+// [spec:pathos:req:path.absolute.validation+1]
+impl TryFrom<PathBuf> for AbsolutePathBuf {
     type Error = TryFromError;
 
-    fn try_from(value: std::path::PathBuf) -> Result<Self, Self::Error> {
-        use std::path::Component;
-
-        if !value.is_absolute() {
-            return Err(TryFromError::NotAbsolute);
-        }
-
-        let has_rel_components = value
-            .components()
-            .any(|x| matches!(x, Component::CurDir | Component::ParentDir));
-
-        if has_rel_components {
-            return Err(TryFromError::ContainsRelComponents);
-        }
-
+    fn try_from(value: PathBuf) -> Result<Self, Self::Error> {
+        validate_absolute(&value)?;
         Ok(AbsolutePathBuf(value.into_os_string()))
     }
 }
 
-impl From<AbsolutePathBuf> for std::path::PathBuf {
+impl From<AbsolutePathBuf> for PathBuf {
     fn from(path: AbsolutePathBuf) -> Self {
-        std::path::PathBuf::from(path.0)
+        PathBuf::from(path.0)
     }
 }
 
@@ -152,50 +176,81 @@ impl Deref for AbsolutePathBuf {
     }
 }
 
+impl AsRef<AbsolutePath> for AbsolutePathBuf {
+    fn as_ref(&self) -> &AbsolutePath {
+        self
+    }
+}
+
+impl AsRef<Path> for AbsolutePathBuf {
+    fn as_ref(&self) -> &Path {
+        Path::new(&self.0)
+    }
+}
+
+impl AsRef<OsStr> for AbsolutePathBuf {
+    fn as_ref(&self) -> &OsStr {
+        &self.0
+    }
+}
+
+impl Borrow<AbsolutePath> for AbsolutePathBuf {
+    fn borrow(&self) -> &AbsolutePath {
+        self
+    }
+}
+
+impl fmt::Display for AbsolutePathBuf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.to_path().display().fmt(f)
+    }
+}
+
 impl AbsolutePathBuf {
     pub fn to_absolute_path(&self) -> &AbsolutePath {
         self
     }
 
-    pub fn to_path(&self) -> &std::path::Path {
-        std::path::Path::new(&self.0)
+    pub fn to_path(&self) -> &Path {
+        Path::new(&self.0)
     }
 
-    pub fn to_path_buf(&self) -> std::path::PathBuf {
-        std::path::PathBuf::from(&self.0)
+    pub fn to_path_buf(&self) -> PathBuf {
+        PathBuf::from(&self.0)
     }
 
-    // [spec:pathos:req:path.absolute.file-iri-encoding]
-    pub fn to_file_iri(&self) -> Result<IriBuf, crate::iri::Error> {
-        file_path(self.to_path())
+    pub fn into_path_buf(self) -> PathBuf {
+        PathBuf::from(self.0)
     }
 }
 
-// [spec:pathos:req:path.absolute.file-iri-encoding]
+// [spec:pathos:req:path.absolute.file-iri-encoding+1]
 #[inline(always)]
-fn os_str_to_cow_str(os_str: &OsStr) -> Cow<'_, str> {
+pub(crate) fn encode_path_segment(os_str: &OsStr) -> Cow<'_, str> {
     let bytes = os_str.as_encoded_bytes();
-    let iter = percent_encode(bytes, NON_ALPHANUMERIC);
-    Cow::Owned(iter.to_string())
+    Cow::Owned(percent_encode(bytes, PATH_SEGMENT_ENCODE_SET).to_string())
 }
 
-// [spec:pathos:req:path.absolute.file-iri-encoding]
-// [spec:pathos:sem:path.absolute.prefix-and-root]
-fn file_path<P: AsRef<std::path::Path>>(path: P) -> Result<IriBuf, crate::iri::Error> {
-    use std::path::{Component, Prefix};
-
+// [spec:pathos:req:path.absolute.file-iri-encoding+1]
+// [spec:pathos:sem:path.absolute.prefix-and-root+1]
+fn file_path<P: AsRef<Path>>(path: P) -> Result<IriBuf, crate::iri::Error> {
     if !path.as_ref().is_absolute() {
         return Err(crate::iri::Error::NotAbsolute);
     }
+
     let mut parts = vec![Cow::Borrowed("file:/")];
     for c in path.as_ref().components() {
         let part = match c {
             Component::Prefix(prefix) => match prefix.kind() {
-                Prefix::Verbatim(verbatim) => os_str_to_cow_str(verbatim),
+                Prefix::Verbatim(verbatim) => encode_path_segment(verbatim),
                 Prefix::DeviceNS(_) => return Err(crate::iri::Error::UnsupportedPrefix),
-                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => Cow::Owned(
-                    format!("{}/{}", os_str_to_cow_str(server), os_str_to_cow_str(share)),
-                ),
+                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+                    Cow::Owned(format!(
+                        "{}/{}",
+                        encode_path_segment(server),
+                        encode_path_segment(share)
+                    ))
+                }
                 Prefix::Disk(disk) | Prefix::VerbatimDisk(disk) => {
                     Cow::Owned(format!("/{}:", disk as char))
                 }
@@ -204,36 +259,47 @@ fn file_path<P: AsRef<std::path::Path>>(path: P) -> Result<IriBuf, crate::iri::E
             Component::RootDir => continue,
             #[cfg(unix)]
             Component::RootDir => Cow::Borrowed(""),
-            Component::CurDir => return Err(crate::iri::Error::InvalidComponent),
-            Component::ParentDir => return Err(crate::iri::Error::InvalidComponent),
-            Component::Normal(value) => os_str_to_cow_str(value),
+            Component::CurDir | Component::ParentDir => {
+                return Err(crate::iri::Error::InvalidComponent);
+            }
+            Component::Normal(value) => encode_path_segment(value),
         };
         parts.push(part);
     }
-    let input = parts.join("/");
 
+    let input = parts.join("/");
     IriBuf::new(input).map_err(|e| crate::iri::Error::InvalidIri(e.to_string()))
 }
 
-// [spec:pathos:def:path.absolute]
+// [spec:pathos:def:path.absolute+1]
 pub trait AbsolutePathExt {
     fn to_absolute_path(&self) -> Result<&AbsolutePath, TryFromError>;
-}
-
-// [spec:pathos:req:path.absolute.validation]
-impl AbsolutePathExt for std::path::Path {
-    fn to_absolute_path(&self) -> Result<&AbsolutePath, TryFromError> {
-        self.try_into()
-    }
-}
-
-// [spec:pathos:def:path.absolute]
-pub trait AbsolutePathBufExt {
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError>;
 }
 
-// [spec:pathos:req:path.absolute.validation]
-impl AbsolutePathBufExt for std::path::PathBuf {
+// [spec:pathos:req:path.absolute.validation+1]
+impl AbsolutePathExt for Path {
+    fn to_absolute_path(&self) -> Result<&AbsolutePath, TryFromError> {
+        self.try_into()
+    }
+
+    fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError> {
+        self.to_path_buf().try_into()
+    }
+}
+
+// [spec:pathos:def:path.absolute+1]
+pub trait AbsolutePathBufExt {
+    fn into_absolute_path_buf(self) -> Result<AbsolutePathBuf, TryFromError>;
+    fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError>;
+}
+
+// [spec:pathos:req:path.absolute.validation+1]
+impl AbsolutePathBufExt for PathBuf {
+    fn into_absolute_path_buf(self) -> Result<AbsolutePathBuf, TryFromError> {
+        self.try_into()
+    }
+
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError> {
         self.clone().try_into()
     }
@@ -242,25 +308,73 @@ impl AbsolutePathBufExt for std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
+    // [spec:pathos:def:path.absolute+1/test]
     #[test]
     #[cfg(unix)]
-    fn absolute_path_ref_converts_to_iri() {
-        use std::path::Path;
-        let abs = Path::new("/tmp/pathos").to_absolute_path().unwrap();
-        assert_eq!(abs.as_ref(), Path::new("/tmp/pathos"));
-        assert_eq!(abs.to_iri().unwrap(), abs.to_file_iri().unwrap());
+    fn absolute_path_traits_and_conversions() {
+        use std::collections::HashSet;
+        let raw = Path::new("/tmp/pathos-demo");
+        let abs_ref = raw.to_absolute_path().unwrap();
+        let owned = abs_ref.to_owned();
+        assert_eq!(abs_ref, owned.borrow());
+        assert_eq!(format!("{abs_ref}"), "/tmp/pathos-demo");
+        assert_eq!(format!("{owned}"), "/tmp/pathos-demo");
+        assert_eq!(owned.as_ref() as &Path, raw);
+        assert_eq!(owned.as_ref() as &OsStr, raw.as_os_str());
+        assert_eq!(PathBuf::from(owned.clone()), raw.to_path_buf());
+        assert_eq!(owned.clone().into_path_buf(), raw.to_path_buf());
+        assert_eq!(raw.to_absolute_path_buf().unwrap(), owned);
+        assert_eq!(raw.to_path_buf().into_absolute_path_buf().unwrap(), owned);
+
+        let mut set = HashSet::new();
+        set.insert(owned.clone());
+        assert!(set.contains(abs_ref));
+        assert_eq!(crate::path::PATH_SEP_STR, "/");
+        assert_eq!(crate::path::PATH_SEP_CHAR, '/');
     }
 
+    // [spec:pathos:req:path.absolute.validation+1/test]
     #[test]
-    fn rejects_relative_and_parent_paths() {
-        assert!(
-            PathBuf::from("relative/path")
-                .to_absolute_path_buf()
-                .is_err()
+    fn validation_and_join_relative_rules() {
+        assert_eq!(
+            PathBuf::from("relative/path").to_absolute_path_buf(),
+            Err(TryFromError::NotAbsolute)
         );
+
         #[cfg(unix)]
-        assert!(PathBuf::from("/tmp/../etc").to_absolute_path_buf().is_err());
+        {
+            assert_eq!(
+                PathBuf::from("/tmp/../etc").to_absolute_path_buf(),
+                Err(TryFromError::ContainsRelComponents)
+            );
+            let base = Path::new("/var/lib").to_absolute_path().unwrap();
+            let child = base.join_relative("my-app/db.sqlite").unwrap();
+            assert_eq!(child.to_path(), Path::new("/var/lib/my-app/db.sqlite"));
+            assert_eq!(
+                base.join_relative("../escape"),
+                Err(TryFromError::ContainsRelComponents)
+            );
+            assert_eq!(
+                base.join_relative("/etc/passwd"),
+                Err(TryFromError::ContainsRelComponents)
+            );
+        }
+    }
+
+    // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
+    // [spec:pathos:sem:path.absolute.prefix-and-root+1/test]
+    #[test]
+    #[cfg(unix)]
+    fn file_iri_preserves_unreserved_and_encodes_specials() {
+        let abs = Path::new("/Users/brendan/.config/my-app_v1.0~beta/bad dir#1")
+            .to_absolute_path()
+            .unwrap();
+        let iri = abs.to_file_iri().unwrap();
+        assert_eq!(
+            iri.as_str(),
+            "file:///Users/brendan/.config/my-app_v1.0~beta/bad%20dir%231"
+        );
+        assert_eq!(abs.to_iri().unwrap(), iri);
     }
 }

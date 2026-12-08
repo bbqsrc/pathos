@@ -334,6 +334,13 @@ children (
                                 kind @decision
                                 text "supersedes paths.absolute: Superseded by pathos 0.4 AbsolutePath full traits, std encoded bytes, and RFC 3986 IRI encoding"
                             }
+
+                            {
+                                at 2026-12-08T11:10:16.81005Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
 

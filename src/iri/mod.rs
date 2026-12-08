@@ -34,6 +34,12 @@ impl IriExt for IriBuf {
     }
 }
 
+pub(crate) fn encode_portable_iri(
+    path: &crate::path::absolute::AbsolutePath,
+) -> Result<IriBuf, Error> {
+    path.to_file_iri()
+}
+
 // [spec:pathos:def:iri.decode]
 pub trait IriBufExt {
     fn to_path_buf(&self) -> Result<PathBuf, Error>;
@@ -226,7 +232,7 @@ mod tests {
         assert_eq!(value, PathBuf::from(r"C:\ProgramData\Pahkat\cache"))
     }
 
-    // [spec:pathos:req:path.absolute.validation/test]
+    // [spec:pathos:req:path.absolute.validation+1/test]
     #[test]
     fn iri_from_path() {
         let path = PathBuf::from("///////Library/Caches/Pahkat").to_absolute_path_buf();

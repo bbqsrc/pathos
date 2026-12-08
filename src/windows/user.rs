@@ -243,22 +243,22 @@ mod tests {
         )
     }
 
-    // [spec:pathos:req:path.absolute.validation/test]
+    // [spec:pathos:req:path.absolute.validation+1/test]
     #[test]
     fn relative_path() {
         let badpath = PathBuf::from(r"C:Program Files\Bad Idea");
         assert!(badpath.to_absolute_path_buf().is_err())
     }
 
-    // [spec:pathos:req:path.absolute.validation/test]
+    // [spec:pathos:req:path.absolute.validation+1/test]
     #[test]
     fn relative_path2() {
         let badpath = PathBuf::from(r"C:\Program Files\..\Bad Idea");
         assert!(badpath.to_absolute_path_buf().is_err())
     }
 
-    // [spec:pathos:req:path.absolute.file-iri-encoding/test]
-    // [spec:pathos:sem:path.absolute.prefix-and-root/test]
+    // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
+    // [spec:pathos:sem:path.absolute.prefix-and-root+1/test]
     // [spec:pathos:req:iri.decode.file-scheme/test]
     // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
@@ -272,8 +272,8 @@ mod tests {
         assert_eq!(expected, iri.to_path_buf().unwrap());
     }
 
-    // [spec:pathos:req:path.absolute.file-iri-encoding/test]
-    // [spec:pathos:sem:path.absolute.prefix-and-root/test]
+    // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
+    // [spec:pathos:sem:path.absolute.prefix-and-root+1/test]
     // [spec:pathos:req:iri.decode.file-scheme/test]
     // [spec:pathos:sem:iri.decode.platform-segments/test]
     #[test]
