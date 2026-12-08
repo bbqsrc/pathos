@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::Error;
 
@@ -45,11 +46,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }

@@ -8,10 +8,10 @@ platforms (
                 fix "cargo fmt --all"
             }
             lint {
-                cmd "cargo clippy --all-targets"
+                cmd "cargo clippy --all-targets --all-features -- -D warnings"
             }
             test {
-                cmd "cargo test"
+                cmd "cargo test --all-features"
             }
         }
     }

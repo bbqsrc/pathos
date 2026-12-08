@@ -1,18 +1,17 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
 
 use crate::{AppDirs as _, Error, UserDirs};
-use once_cell::sync::Lazy;
 
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| Dirs::new());
+static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(Dirs::new);
 
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 #[inline]
 pub(crate) fn home_dir() -> Result<&'static Path, Error> {
     windows_path!(windirs::FolderId::Profile)
-        .as_ref()
-        .map(|x| &**x)
-        .ok_or_else(|| Error::NotFound("Home"))
+        .as_deref()
+        .ok_or(Error::NotFound("Home"))
 }
 
 // [spec:pathos:def:windows.dirs]
@@ -25,10 +24,7 @@ pub struct Dirs {
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 impl UserDirs for Dirs {
     fn new() -> Result<Self, Error> {
-        let home_dir = match home_dir() {
-            Ok(path) => path,
-            Err(e) => return Err(e.clone()),
-        };
+        let home_dir = home_dir()?;
         let appdata_dir = home_dir.join("AppData");
         let roaming_dir = appdata_dir.join("Roaming");
         let local_dir = appdata_dir.join("Local");
@@ -41,7 +37,7 @@ impl UserDirs for Dirs {
     }
 
     fn home_dir(&self) -> &Path {
-        &self.home_dir
+        self.home_dir
     }
 
     fn data_dir(&self) -> &Path {
@@ -97,11 +93,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }
@@ -183,8 +177,8 @@ pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> 
 
 // [spec:pathos:def:windows.dirs]
 pub mod iri {
-    use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
+    use crate::path::absolute::AbsolutePathBufExt;
     use iref::IriBuf;
     use std::path::PathBuf;
 
@@ -214,8 +208,7 @@ mod tests {
     // [spec:pathos:req:windows.dirs.user-app-dirs/test]
     #[test]
     fn basic_app() {
-        let user = whoami::username();
-        let expected = PathBuf::from(format!(r"C:\Users\{}\", &user));
+        let expected = home_dir().unwrap();
 
         assert_eq!(
             app_temporary_dir("Special Company/Bad App").unwrap(),
@@ -226,8 +219,7 @@ mod tests {
     // [spec:pathos:req:windows.dirs.user-app-dirs/test]
     #[test]
     fn basic_app2() {
-        let user = whoami::username();
-        let expected = PathBuf::from(format!(r"C:\Users\{}\", &user));
+        let expected = home_dir().unwrap();
 
         assert_eq!(
             app_data_dir("Special Company/Bad App").unwrap(),
@@ -246,7 +238,6 @@ mod tests {
     #[test]
     fn relative_path2() {
         let badpath = PathBuf::from(r"C:\Program Files\..\Bad Idea");
-        println!("{:?}", badpath);
         assert!(badpath.to_absolute_path_buf().is_err())
     }
 
@@ -288,7 +279,8 @@ mod tests {
     fn iri_container() {
         let expected = crate::iri::Error::InvalidScheme("container".into(), &["file"]);
         let iri =
-            iref::IriBuf::new("container:/AppData/Local/Special%20Company/Bad%20App/log").unwrap();
+            iref::IriBuf::new("container:/AppData/Local/Special%20Company/Bad%20App/log".into())
+                .unwrap();
 
         assert_eq!(
             std::mem::discriminant(&expected),

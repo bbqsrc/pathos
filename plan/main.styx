@@ -244,6 +244,22 @@ children (
                 title "Edition 2024, std replacements, objc2-foundation, iref upgrade, clippy -D warnings"
                 kind @build
                 deps (v04.spec)
+                sealed true
+                log (
+                    {
+                        at 2026-12-08T11:00:24.543021Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-08T11:04:49.848884Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
             }
 
             {

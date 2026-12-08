@@ -7,29 +7,23 @@ pub use crate::macos::user::*;
 pub mod iri {
     use crate::Error;
     use iref::IriBuf;
-    use std::convert::TryInto;
 
     // [spec:pathos:req:ios.container.iri-builders]
     #[inline]
     pub fn home_dir() -> IriBuf {
-        IriBuf::new("container:/").unwrap()
+        IriBuf::new("container:/".to_string()).unwrap()
     }
 
     // [spec:pathos:req:ios.container.iri-builders]
     #[inline]
     pub(super) fn library_dir<P: AsRef<str>>(x: &str, prefix: P) -> Result<IriBuf, Error> {
-        let mut iri = IriBuf::new("container:/Library/").unwrap();
-
-        for item in x.split("/") {
-            iri.path_mut().push(item.try_into().unwrap());
-        }
-
-        for item in prefix.as_ref().split("/") {
-            iri.path_mut().push(item.try_into().unwrap());
-        }
-
-        iri.path_mut().open();
-        Ok(iri)
+        let raw = format!(
+            "container:/Library/{}/{}/",
+            x.trim_matches('/'),
+            prefix.as_ref().trim_matches('/')
+        );
+        IriBuf::new(raw)
+            .map_err(|e| Error::IriConversionFailed(crate::iri::Error::InvalidIri(e.to_string())))
     }
 
     // [spec:pathos:req:ios.container.iri-builders]
@@ -53,10 +47,12 @@ pub mod iri {
     // [spec:pathos:req:ios.container.iri-builders]
     #[inline]
     pub fn app_temporary_dir<P: AsRef<str>>(prefix: P) -> Result<IriBuf, Error> {
-        let mut path = app_cache_dir(prefix)?;
-        path.path_mut().push("tmp".try_into().unwrap());
-        path.path_mut().open();
-        Ok(path)
+        let raw = format!(
+            "container:/Library/Caches/{}/tmp/",
+            prefix.as_ref().trim_matches('/')
+        );
+        IriBuf::new(raw)
+            .map_err(|e| Error::IriConversionFailed(crate::iri::Error::InvalidIri(e.to_string())))
     }
 }
 

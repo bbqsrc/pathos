@@ -2,13 +2,11 @@ use std::{
     borrow::Cow,
     convert::{TryFrom, TryInto},
     ffi::{OsStr, OsString},
-    iter::once,
     ops::Deref,
 };
 
 use iref::IriBuf;
-use os_str_bytes::OsStrBytes;
-use percent_encoding::{percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{NON_ALPHANUMERIC, percent_encode};
 
 // [spec:pathos:def:path.absolute]
 #[derive(Debug, Clone)]
@@ -39,13 +37,13 @@ impl Deref for AbsolutePath {
     type Target = std::path::Path;
 
     fn deref(&self) -> &Self::Target {
-        &std::path::Path::new(&self.0)
+        std::path::Path::new(&self.0)
     }
 }
 
 impl<'a> From<&'a AbsolutePath> for &'a std::path::Path {
     fn from(abs_path: &'a AbsolutePath) -> Self {
-        &std::path::Path::new(&abs_path.0)
+        std::path::Path::new(&abs_path.0)
     }
 }
 
@@ -60,10 +58,9 @@ impl<'a> TryFrom<&'a std::path::Path> for &'a AbsolutePath {
             return Err(TryFromError::NotAbsolute);
         }
 
-        let has_rel_components = value.components().any(|x| match x {
-            Component::CurDir | Component::ParentDir => true,
-            _ => false,
-        });
+        let has_rel_components = value
+            .components()
+            .any(|x| matches!(x, Component::CurDir | Component::ParentDir));
 
         if has_rel_components {
             return Err(TryFromError::ContainsRelComponents);
@@ -76,11 +73,12 @@ impl<'a> TryFrom<&'a std::path::Path> for &'a AbsolutePath {
 impl AbsolutePath {
     #[inline]
     fn new_unchecked<S: AsRef<OsStr> + ?Sized>(s: &S) -> &AbsolutePath {
+        // SAFETY: `AbsolutePath` is `#[repr(transparent)]` over `OsStr`.
         unsafe { &*(s.as_ref() as *const OsStr as *const AbsolutePath) }
     }
 
     pub fn to_path(&self) -> &std::path::Path {
-        &std::path::Path::new(&self.0)
+        std::path::Path::new(&self.0)
     }
 
     pub fn to_path_buf(&self) -> std::path::PathBuf {
@@ -108,10 +106,9 @@ impl TryFrom<std::path::PathBuf> for AbsolutePathBuf {
             return Err(TryFromError::NotAbsolute);
         }
 
-        let has_rel_components = value.components().any(|x| match x {
-            Component::CurDir | Component::ParentDir => true,
-            _ => false,
-        });
+        let has_rel_components = value
+            .components()
+            .any(|x| matches!(x, Component::CurDir | Component::ParentDir));
 
         if has_rel_components {
             return Err(TryFromError::ContainsRelComponents);
@@ -137,11 +134,11 @@ impl Deref for AbsolutePathBuf {
 
 impl AbsolutePathBuf {
     pub fn to_absolute_path(&self) -> &AbsolutePath {
-        &*self
+        self
     }
 
     pub fn to_path(&self) -> &std::path::Path {
-        &std::path::Path::new(&self.0)
+        std::path::Path::new(&self.0)
     }
 
     pub fn to_path_buf(&self) -> std::path::PathBuf {
@@ -156,10 +153,9 @@ impl AbsolutePathBuf {
 
 // [spec:pathos:req:path.absolute.file-iri-encoding]
 #[inline(always)]
-fn os_str_to_cow_str<'a>(os_str: &'a OsStr) -> Cow<'a, str> {
-    let bytes = os_str.to_bytes();
-    let iter = percent_encode(&bytes, NON_ALPHANUMERIC);
-    // TODO: optimise this again, was buggy before and so we only do Owned for now.
+fn os_str_to_cow_str(os_str: &OsStr) -> Cow<'_, str> {
+    let bytes = os_str.as_encoded_bytes();
+    let iter = percent_encode(bytes, NON_ALPHANUMERIC);
     Cow::Owned(iter.to_string())
 }
 
@@ -171,34 +167,32 @@ fn file_path<P: AsRef<std::path::Path>>(path: P) -> Result<IriBuf, crate::iri::E
     if !path.as_ref().is_absolute() {
         return Err(crate::iri::Error::NotAbsolute);
     }
-    let input = once(Ok(Cow::Borrowed("file:/")))
-        .chain(path.as_ref().components().filter_map(|c| {
-            Some(Ok(match c {
-                Component::Prefix(prefix) => match prefix.kind() {
-                    Prefix::Verbatim(verbatim) => os_str_to_cow_str(verbatim),
-                    Prefix::DeviceNS(_) => return Some(Err(crate::iri::Error::UnsupportedPrefix)),
-                    Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => Cow::Owned(
-                        format!("{}/{}", os_str_to_cow_str(server), os_str_to_cow_str(share)),
-                    ),
-                    Prefix::Disk(disk) | Prefix::VerbatimDisk(disk) => {
-                        Cow::Owned(format!("/{}:", unsafe {
-                            std::str::from_utf8_unchecked(&[disk])
-                        }))
-                    }
-                },
-                #[cfg(windows)]
-                Component::RootDir => return None,
-                #[cfg(unix)]
-                Component::RootDir => Cow::Borrowed(""),
-                Component::CurDir => return Some(Err(crate::iri::Error::InvalidComponent)),
-                Component::ParentDir => return Some(Err(crate::iri::Error::InvalidComponent)),
-                Component::Normal(value) => os_str_to_cow_str(value),
-            }))
-        }))
-        .collect::<Result<Vec<_>, _>>()?
-        .join("/");
+    let mut parts = vec![Cow::Borrowed("file:/")];
+    for c in path.as_ref().components() {
+        let part = match c {
+            Component::Prefix(prefix) => match prefix.kind() {
+                Prefix::Verbatim(verbatim) => os_str_to_cow_str(verbatim),
+                Prefix::DeviceNS(_) => return Err(crate::iri::Error::UnsupportedPrefix),
+                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => Cow::Owned(
+                    format!("{}/{}", os_str_to_cow_str(server), os_str_to_cow_str(share)),
+                ),
+                Prefix::Disk(disk) | Prefix::VerbatimDisk(disk) => {
+                    Cow::Owned(format!("/{}:", disk as char))
+                }
+            },
+            #[cfg(windows)]
+            Component::RootDir => continue,
+            #[cfg(unix)]
+            Component::RootDir => Cow::Borrowed(""),
+            Component::CurDir => return Err(crate::iri::Error::InvalidComponent),
+            Component::ParentDir => return Err(crate::iri::Error::InvalidComponent),
+            Component::Normal(value) => os_str_to_cow_str(value),
+        };
+        parts.push(part);
+    }
+    let input = parts.join("/");
 
-    IriBuf::new(&input).map_err(crate::iri::Error::InvalidIri)
+    IriBuf::new(input).map_err(|e| crate::iri::Error::InvalidIri(e.to_string()))
 }
 
 // [spec:pathos:def:path.absolute]

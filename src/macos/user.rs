@@ -1,13 +1,11 @@
-use fruity::foundation::{
-    NSApplicationSupportDirectory, NSCachesDirectory, NSLibraryDirectory, NSUserDomainMask,
-};
-use once_cell::sync::Lazy;
+use objc2_foundation::{NSSearchPathDirectory, NSSearchPathDomainMask};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
 
 use crate::{AppDirs as _, Error, UserDirs};
 
 // [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| Dirs::new());
+static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(Dirs::new);
 
 // [spec:pathos:def:macos.dirs]
 pub struct Dirs {
@@ -22,19 +20,19 @@ pub struct Dirs {
 // [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 impl Dirs {
     fn application_support_dir(&self) -> &Path {
-        &self.data_dir
+        self.data_dir
     }
 
     fn log_dir(&self) -> &Path {
-        &self.log_dir
+        self.log_dir
     }
 
     fn preferences_dir(&self) -> &Path {
-        &self.prefs_dir
+        self.prefs_dir
     }
 
     fn services_dir(&self) -> &Path {
-        &self.services_dir
+        self.services_dir
     }
 }
 
@@ -49,12 +47,9 @@ fn _home_dir() -> PathBuf {
 // [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
 #[cfg(target_os = "macos")]
 fn _home_dir() -> PathBuf {
-    PathBuf::from(
-        super::FILE_MANAGER
-            .home_directory_for_current_user()
-            .path()
-            .to_string(),
-    )
+    let fm = objc2_foundation::NSFileManager::defaultManager();
+    let url = fm.homeDirectoryForCurrentUser();
+    PathBuf::from(url.path().expect("home directory URL has path").to_string())
 }
 
 // [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
@@ -63,16 +58,35 @@ impl UserDirs for Dirs {
         let home_dir = _home_dir();
 
         let dirs = (|| -> Result<Dirs, &Error> {
-            // let lib_dir = static_path!(NSLibraryDirectory, NSUserDomainMask).as_ref()?,
-
             Ok(Self {
-                data_dir: static_path!(NSApplicationSupportDirectory, NSUserDomainMask).as_ref()?,
-                cache_dir: static_path!(NSCachesDirectory, NSUserDomainMask).as_ref()?,
-                log_dir: static_path!(NSLibraryDirectory, NSUserDomainMask, "Logs").as_ref()?,
-                prefs_dir: static_path!(NSLibraryDirectory, NSUserDomainMask, "Preferences")
-                    .as_ref()?,
-                services_dir: static_path!(NSLibraryDirectory, NSUserDomainMask, "Services")
-                    .as_ref()?,
+                data_dir: static_path!(
+                    NSSearchPathDirectory::ApplicationSupportDirectory,
+                    NSSearchPathDomainMask::UserDomainMask
+                )
+                .as_ref()?,
+                cache_dir: static_path!(
+                    NSSearchPathDirectory::CachesDirectory,
+                    NSSearchPathDomainMask::UserDomainMask
+                )
+                .as_ref()?,
+                log_dir: static_path!(
+                    NSSearchPathDirectory::LibraryDirectory,
+                    NSSearchPathDomainMask::UserDomainMask,
+                    "Logs"
+                )
+                .as_ref()?,
+                prefs_dir: static_path!(
+                    NSSearchPathDirectory::LibraryDirectory,
+                    NSSearchPathDomainMask::UserDomainMask,
+                    "Preferences"
+                )
+                .as_ref()?,
+                services_dir: static_path!(
+                    NSSearchPathDirectory::LibraryDirectory,
+                    NSSearchPathDomainMask::UserDomainMask,
+                    "Services"
+                )
+                .as_ref()?,
                 home_dir,
             })
         })()
@@ -86,11 +100,11 @@ impl UserDirs for Dirs {
     }
 
     fn data_dir(&self) -> &Path {
-        &self.data_dir
+        self.data_dir
     }
 
     fn cache_dir(&self) -> &Path {
-        &self.cache_dir
+        self.cache_dir
     }
 }
 
@@ -138,11 +152,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }
@@ -242,8 +254,8 @@ pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> 
 
 // [spec:pathos:def:macos.dirs]
 pub mod iri {
-    use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
+    use crate::path::absolute::AbsolutePathBufExt;
     use iref::IriBuf;
     use std::path::PathBuf;
 

@@ -1,5 +1,8 @@
 #![deny(rust_2018_idioms)]
 
+pub use iref;
+
+#[allow(unused_macros)]
 macro_rules! dir {
     (| $x:ident | $($input:tt)*) => {
         DIRS.as_ref()
@@ -13,15 +16,15 @@ pub mod iri;
 pub mod path;
 
 // [spec:pathos:req:core.contract.platform-reexports]
-#[cfg(any(feature = "android", target_os = "android"))]
+#[cfg(any(target_os = "android", all(unix, feature = "android")))]
 pub mod android;
-#[cfg(any(feature = "ios", target_os = "ios"))]
+#[cfg(any(target_os = "ios", all(target_vendor = "apple", feature = "ios")))]
 pub mod ios;
-#[cfg(any(feature = "linux", target_os = "linux"))]
+#[cfg(any(target_os = "linux", feature = "linux"))]
 pub mod linux;
-#[cfg(any(feature = "macos", target_os = "macos", target_os = "ios"))]
+#[cfg(target_vendor = "apple")]
 pub mod macos;
-#[cfg(any(feature = "windows", target_os = "windows"))]
+#[cfg(windows)]
 pub mod windows;
 #[cfg(any(unix, feature = "xdg"))]
 pub mod xdg;
@@ -51,6 +54,7 @@ pub use macos::user;
 pub use windows::user;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 // [spec:pathos:def:core.contract]
 #[derive(Clone, Debug, thiserror::Error)]
@@ -62,7 +66,7 @@ pub enum Error {
     DirectoryResolutionFailed(&'static str),
 
     #[error("Failed to create directory for path: '{}'", .1.display())]
-    CreateDirectoryFailed(#[source] eieio::Error, PathBuf),
+    CreateDirectoryFailed(#[source] Arc<std::io::Error>, PathBuf),
 
     #[error("Failed to convert path to IRI")]
     IriConversionFailed(#[from] crate::iri::Error),

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 #[inline(always)]
 pub fn home_dir() -> Result<PathBuf, Error> {
     #[allow(deprecated)]
-    std::env::home_dir().ok_or_else(|| Error::NotFound("Home"))
+    std::env::home_dir().ok_or(Error::NotFound("Home"))
 }
 
 // [spec:pathos:def:xdg.base-dirs]
@@ -15,7 +15,7 @@ pub fn home_dir() -> Result<PathBuf, Error> {
 #[inline(always)]
 pub fn data_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_DATA_HOME")
-        .map(|x| PathBuf::from(x))
+        .map(PathBuf::from)
         .filter(|x| x.is_absolute());
 
     match value {
@@ -29,7 +29,7 @@ pub fn data_home() -> Result<PathBuf, Error> {
 #[inline(always)]
 pub fn config_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_CONFIG_HOME")
-        .map(|x| PathBuf::from(x))
+        .map(PathBuf::from)
         .filter(|x| x.is_absolute());
 
     match value {
@@ -66,7 +66,7 @@ pub fn config_dirs() -> Vec<PathBuf> {
 #[inline(always)]
 pub fn cache_home() -> Result<PathBuf, Error> {
     let value = var_os("XDG_CACHE_HOME")
-        .map(|x| PathBuf::from(x))
+        .map(PathBuf::from)
         .filter(|x| x.is_absolute());
 
     match value {
@@ -79,13 +79,13 @@ pub fn cache_home() -> Result<PathBuf, Error> {
 #[cfg(unix)]
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RuntimeDirError {
-    #[error("XDG_RUNTIME_DIR environment variable is not defined.")]
+    #[error("XDG_RUNTIME_DIR is undefined or not an absolute path.")]
     Undefined,
 
-    #[error("Could not resolve metadata for XDG_RUNTIME_DIR.")]
-    Metadata(#[from] eieio::Error),
+    #[error("Failed to resolve metadata for XDG_RUNTIME_DIR.")]
+    Metadata(#[from] std::sync::Arc<std::io::Error>),
 
-    #[error("Invalid ownership. Requires ownership by {}, got: {0}.")]
+    #[error("Invalid ownership. Requires ownership by {0}, got: {1}.")]
     InvalidOwnership(u32, u32),
 
     #[error("Invalid access mode. Requires 0700, got {0:o}.")]
@@ -98,13 +98,13 @@ pub enum RuntimeDirError {
 #[inline(always)]
 pub fn runtime_dir() -> Result<PathBuf, RuntimeDirError> {
     let dir = var_os("XDG_RUNTIME_DIR")
-        .map(|x| PathBuf::from(x))
+        .map(PathBuf::from)
         .filter(|x| x.is_absolute())
-        .ok_or_else(|| RuntimeDirError::Undefined)?;
+        .ok_or(RuntimeDirError::Undefined)?;
 
     use std::os::unix::fs::MetadataExt;
 
-    let meta = std::fs::metadata(&dir).map_err(eieio::Error::from)?;
+    let meta = std::fs::metadata(&dir).map_err(std::sync::Arc::new)?;
 
     let uid = unsafe { libc::getuid() };
     if meta.uid() != uid {
@@ -117,28 +117,3 @@ pub fn runtime_dir() -> Result<PathBuf, RuntimeDirError> {
 
     Ok(dir)
 }
-
-// #[inline]
-// pub fn app_data_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
-//     data_home().map(|x| x.join(prefix.as_ref()))
-// }
-
-// #[inline]
-// pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
-//     config_home().map(|x| x.join(prefix.as_ref()))
-// }
-
-// #[inline]
-// pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
-//     data_home().map(|x| x.join(prefix.as_ref()).join("log"))
-// }
-
-// #[inline]
-// pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
-//     cache_home().map(|x| x.join(prefix.as_ref()))
-// }
-
-// #[inline]
-// pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
-//     cache_home().map(|x| x.join(prefix.as_ref()).join("tmp"))
-// }

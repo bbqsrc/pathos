@@ -1,7 +1,6 @@
 use std::{borrow::Cow, ffi::OsString, path::PathBuf};
 
 use iref::IriBuf;
-use os_str_bytes::OsStringBytes;
 use percent_encoding::percent_decode_str;
 
 use crate::path::absolute::AbsolutePathBuf;
@@ -12,7 +11,7 @@ pub trait IriBufExt {
 }
 
 // [spec:pathos:req:iri.decode.file-scheme]
-#[cfg(not(any(target_os = "android", target_os = "ios",)))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl IriBufExt for IriBuf {
     fn to_path_buf(&self) -> Result<PathBuf, Error> {
         Ok(resolve_file_iri(self)?.to_path_buf())
@@ -20,7 +19,7 @@ impl IriBufExt for IriBuf {
 }
 
 // [spec:pathos:req:iri.decode.container-scheme]
-#[cfg(any(target_os = "android", target_os = "ios",))]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 impl IriBufExt for IriBuf {
     fn to_path_buf(&self) -> Result<PathBuf, Error> {
         match self.scheme().as_str() {
@@ -68,8 +67,8 @@ pub enum Error {
     #[error("Relative paths cannot be converted into file:// IRIs.")]
     NotAbsolute,
 
-    #[error("Failed to parse input as an IRI.")]
-    InvalidIri(iref::Error),
+    #[error("Failed to parse input as an IRI: {0}")]
+    InvalidIri(String),
 
     #[error("IRI is empty")]
     EmptyIri,
@@ -79,6 +78,20 @@ pub enum Error {
 
     #[error("Could not resolve container to path: {0}")]
     UnresolvableContainer(String),
+}
+
+fn bytes_to_os_string(bytes: Vec<u8>) -> Result<OsString, Error> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        Ok(OsString::from_vec(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        String::from_utf8(bytes)
+            .map(OsString::from)
+            .map_err(Error::InvalidUtf8)
+    }
 }
 
 // [spec:pathos:req:iri.decode.file-scheme]
@@ -93,17 +106,19 @@ fn resolve_file_iri(iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
     }
 
     if iri.path().first().is_some() {
-        let mut segments = iri.path().into_iter().map(|segment| -> OsString {
-            let bytes: Cow<'_, [u8]> = percent_decode_str(segment.as_str()).into();
-            // This should never panic, and according to the documentation,
-            // panicking here is the correct behaviour if it _does_ break an invariant and fail.
-            OsString::from_bytes(bytes)
-                .expect("Invariant failed to be upheld: invalid OS string data")
-        });
+        let mut segments = iri
+            .path()
+            .segments()
+            .map(|segment| -> Result<OsString, Error> {
+                let bytes: Cow<'_, [u8]> = percent_decode_str(segment.as_str()).into();
+                bytes_to_os_string(bytes.into_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter();
 
         let mut start = OsString::new();
         if !cfg!(unix) {
-            start.push(segments.next().unwrap())
+            start.push(segments.next().ok_or(Error::NotAbsolute)?);
         }
 
         let sep = OsString::from(std::path::MAIN_SEPARATOR.to_string());
@@ -129,16 +144,18 @@ fn resolve_file_iri(iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
 #[inline]
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn resolve_container_iri(prefix: PathBuf, iri: &IriBuf) -> Result<AbsolutePathBuf, Error> {
-    let segments = iri.path().into_iter().map(|segment| -> OsString {
-        let bytes: Cow<'_, [u8]> = percent_decode_str(segment.as_str()).into();
-        // This should never panic, and according to the documentation,
-        // panicking here is the correct behaviour if it _does_ break an invariant and fail.
-        OsString::from_bytes(bytes).expect("Invariant failed to be upheld: invalid OS string data")
-    });
+    let segments = iri
+        .path()
+        .segments()
+        .map(|segment| -> Result<OsString, Error> {
+            let bytes: Cow<'_, [u8]> = percent_decode_str(segment.as_str()).into();
+            bytes_to_os_string(bytes.into_owned())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
 
     let sep = OsString::from(std::path::MAIN_SEPARATOR.to_string());
 
-    let os_string = segments.fold(
+    let os_string = segments.into_iter().fold(
         prefix.into_os_string(),
         |mut acc: OsString, cur: OsString| {
             acc.push(&sep);
@@ -146,12 +163,6 @@ fn resolve_container_iri(prefix: PathBuf, iri: &IriBuf) -> Result<AbsolutePathBu
             acc
         },
     );
-
-    // let os_string = segments
-    //     .fold(prefix, |mut acc: PathBuf, cur: OsString| {
-    //         acc.push(cur);
-    //         acc
-    //     });
 
     if !std::path::Path::new(&os_string).is_absolute() {
         return Err(Error::NotAbsolute);
@@ -171,9 +182,8 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn file_iri() {
-        let iri = IriBuf::new("file:///Library/Caches/Pahkat").unwrap();
+        let iri = IriBuf::new("file:///Library/Caches/Pahkat".to_string()).unwrap();
         let value = iri.to_path_buf().unwrap();
-        println!("{:?}", value);
         assert_eq!(value, PathBuf::from("/Library/Caches/Pahkat"))
     }
 
@@ -182,9 +192,8 @@ mod tests {
     #[test]
     #[cfg(windows)]
     fn file_iri() {
-        let iri = IriBuf::new("file:///C:/ProgramData/Pahkat/cache").unwrap();
+        let iri = IriBuf::new("file:///C:/ProgramData/Pahkat/cache".to_string()).unwrap();
         let value = iri.to_path_buf().unwrap();
-        println!("{:?}", value);
         assert_eq!(value, PathBuf::from(r"C:\ProgramData\Pahkat\cache"))
     }
 
@@ -192,7 +201,6 @@ mod tests {
     #[test]
     fn iri_from_path() {
         let path = PathBuf::from("///////Library/Caches/Pahkat").to_absolute_path_buf();
-        println!("{:?}", path);
         #[cfg(windows)]
         assert!(path.is_err());
         #[cfg(unix)]
@@ -206,7 +214,24 @@ mod tests {
         assert!(path.is_ok());
         #[cfg(unix)]
         assert!(path.is_err());
+    }
 
-        println!("{:?}", path);
+    #[test]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn rejects_non_file_scheme() {
+        let iri = IriBuf::new("https://example.com/foo".to_string()).unwrap();
+        assert!(matches!(
+            iri.to_path_buf(),
+            Err(crate::iri::Error::InvalidScheme(s, &["file"])) if s == "https"
+        ));
+    }
+
+    #[test]
+    fn rejects_empty_file_path() {
+        let iri = IriBuf::new("file:".to_string()).unwrap();
+        assert!(matches!(
+            iri.to_path_buf(),
+            Err(crate::iri::Error::NotAbsolute)
+        ));
     }
 }

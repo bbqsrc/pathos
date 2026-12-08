@@ -1,25 +1,31 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use fruity::foundation::{
-    NSApplicationSupportDirectory, NSCachesDirectory, NSLibraryDirectory, NSLocalDomainMask,
-};
+use objc2_foundation::{NSSearchPathDirectory, NSSearchPathDomainMask};
 
 use crate::Error;
 
 // [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn services_dir() -> &'static Path {
-    static_path!(NSLibraryDirectory, NSLocalDomainMask, "Services")
-        .as_ref()
-        .unwrap()
+    static_path!(
+        NSSearchPathDirectory::LibraryDirectory,
+        NSSearchPathDomainMask::LocalDomainMask,
+        "Services"
+    )
+    .as_ref()
+    .unwrap()
 }
 
 // [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn application_support_dir() -> &'static Path {
-    static_path!(NSApplicationSupportDirectory, NSLocalDomainMask)
-        .as_ref()
-        .unwrap()
+    static_path!(
+        NSSearchPathDirectory::ApplicationSupportDirectory,
+        NSSearchPathDomainMask::LocalDomainMask
+    )
+    .as_ref()
+    .unwrap()
 }
 
 // [spec:pathos:req:macos.dirs.system-dirs]
@@ -31,17 +37,24 @@ pub fn data_dir() -> &'static Path {
 // [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn cache_dir() -> &'static Path {
-    static_path!(NSCachesDirectory, NSLocalDomainMask)
-        .as_ref()
-        .unwrap()
+    static_path!(
+        NSSearchPathDirectory::CachesDirectory,
+        NSSearchPathDomainMask::LocalDomainMask
+    )
+    .as_ref()
+    .unwrap()
 }
 
 // [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
 pub fn log_dir() -> &'static Path {
-    static_path!(NSLibraryDirectory, NSLocalDomainMask, "Logs")
-        .as_ref()
-        .unwrap()
+    static_path!(
+        NSSearchPathDirectory::LibraryDirectory,
+        NSSearchPathDomainMask::LocalDomainMask,
+        "Logs"
+    )
+    .as_ref()
+    .unwrap()
 }
 
 // [spec:pathos:def:macos.dirs]
@@ -87,11 +100,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }
@@ -143,8 +154,8 @@ pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
 
 // [spec:pathos:def:macos.dirs]
 pub mod iri {
-    use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
+    use crate::path::absolute::AbsolutePathBufExt;
     use iref::IriBuf;
     use std::path::Path;
 

@@ -1,11 +1,10 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
 
-use once_cell::sync::Lazy;
-
-use crate::{xdg, xdg::home_dir, AppDirs as _, Error, UserDirs};
+use crate::{AppDirs as _, Error, UserDirs, xdg, xdg::home_dir};
 
 // [spec:pathos:req:linux.dirs.user-xdg]
-static DIRS: Lazy<Result<Dirs, Error>> = Lazy::new(|| UserDirs::new());
+static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(UserDirs::new);
 
 // [spec:pathos:def:linux.dirs]
 pub struct Dirs {
@@ -83,11 +82,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }
@@ -157,7 +154,7 @@ pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> 
 
 // [spec:pathos:def:linux.dirs]
 pub mod iri {
-    use crate::{path::absolute::AbsolutePathBufExt, Error};
+    use crate::{Error, path::absolute::AbsolutePathBufExt};
     use iref::IriBuf;
     use std::path::PathBuf;
 

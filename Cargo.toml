@@ -1,40 +1,41 @@
 [package]
 name = "pathos"
 description = "A natural API for handling OS-specific user or system directories, including iOS and Android."
-version = "0.3.0"
+version = "0.4.0"
 authors = ["Brendan Molloy <brendan@bbqsrc.net>"]
-edition = "2018"
+edition = "2024"
+rust-version = "1.89"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/bbqsrc/pathos"
 categories = ["filesystem", "os", "os::linux-apis", "os::macos-apis", "os::windows-apis"]
 keywords = ["paths", "dirs", "folders", "xdg"]
 
 [dependencies]
-iref = "1.4.3"
-thiserror = "1.0.21"
-once_cell = "1.4.1"
-log = "0.4.11"
-libc = "0.2.79"
-os_str_bytes = "2.3.2"
-percent-encoding = "2.1.0"
-eieio = "1.0.0"
+iref = "5"
+thiserror = "2"
+percent-encoding = "2"
+log = { version = "0.4", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+log = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 windirs = "1"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
-fruity = { package = "fruity__bbqsrc", version = "0.2.0", features = ["foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSPathUtilities"] }
 
 [dev-dependencies]
-whoami = "1.1.0"
+tempfile = "3"
 
 [features]
-ios = []
-android = []
-macos = []
-windows = []
-linux = []
 xdg = []
+linux = ["xdg"]
+android = ["dep:log"]
+ios = []
 
 [package.metadata.docs.rs]
 targets = [

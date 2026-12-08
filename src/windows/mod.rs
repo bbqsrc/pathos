@@ -2,11 +2,8 @@
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 macro_rules! windows_path {
     ($folderid:path) => {{
-        static CELL: once_cell::sync::OnceCell<Option<PathBuf>> = once_cell::sync::OnceCell::new();
-        CELL.get_or_init(|| match windirs::known_folder_path($folderid) {
-            Ok(path) => Some(path),
-            Err(_) => None,
-        })
+        static CELL: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+        CELL.get_or_init(|| windirs::known_folder_path($folderid).ok())
     }};
 }
 

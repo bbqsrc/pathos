@@ -1,13 +1,13 @@
 use crate::Error;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 // [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
 fn config_dir() -> Result<&'static Path, Error> {
     windows_path!(windirs::FolderId::ProgramData)
-        .as_ref()
-        .map(|x| &**x)
-        .ok_or_else(|| Error::NotFound("ProgramData"))
+        .as_deref()
+        .ok_or(Error::NotFound("ProgramData"))
 }
 
 // [spec:pathos:def:windows.dirs]
@@ -55,11 +55,9 @@ impl crate::AppDirs for AppDirs {
         ];
 
         for dir in dirs.iter() {
-            std::fs::create_dir_all(dir).map_err(|e| {
-                Error::CreateDirectoryFailed(eieio::Error::from(e), dir.to_path_buf())
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
         }
-        // TODO: set tmp writable only by creator.
 
         Ok(())
     }
@@ -117,8 +115,8 @@ pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<PathBuf, Error> {
 
 // [spec:pathos:def:windows.dirs]
 pub mod iri {
-    use crate::path::absolute::AbsolutePathBufExt;
     use crate::Error;
+    use crate::path::absolute::AbsolutePathBufExt;
     use iref::IriBuf;
     use std::path::Path;
 
