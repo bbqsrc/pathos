@@ -8,6 +8,9 @@ pub use crate::iri::{IriBufExt, IriExt};
 pub use crate::path::absolute::{
     AbsolutePath, AbsolutePathBuf, AbsolutePathBufExt, AbsolutePathExt,
 };
+// [spec:pathos:def:serde.portable-path]
+#[cfg(feature = "serde")]
+pub use crate::path::portable::PortablePath;
 
 #[allow(unused_macros)]
 macro_rules! define_app_dir_shorthands {

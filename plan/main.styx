@@ -545,6 +545,14 @@ children (
                     main ([spec:pathos:def:serde.portable-path] [spec:pathos:req:serde.portable-path.roundtrip])
                 }
                 deps (v04.paths.iri)
+                log (
+                    {
+                        at 2026-12-08T11:21:13.012252Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+                )
             }
 
             {

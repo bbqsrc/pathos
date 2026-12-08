@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:20:56.062722Z
+last_sync_at 2026-12-08T11:22:39.97631Z
 
 rule_versions (
     {id android.container, version 1}
@@ -279,6 +279,16 @@ impl_evidence (
         {id windows.dirs.known-folder-user-layout, version 1}
         {id windows.dirs.system-dirs, version 1}
         {id windows.dirs.user-app-dirs, version 1}
+    )}
+    {id v04.serde, covered_rules (
+        serde.portable-path
+        serde.portable-path.roundtrip
+    ), covered_claims (
+        {impl_name main, rule serde.portable-path}
+        {impl_name main, rule serde.portable-path.roundtrip}
+    ), rule_versions_seen (
+        {id serde.portable-path, version 0}
+        {id serde.portable-path.roundtrip, version 0}
     )}
     {id v04.xdg, covered_rules (
         xdg.base-dirs
