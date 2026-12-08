@@ -10,6 +10,114 @@ pub use crate::path::absolute::{
 };
 
 #[allow(unused_macros)]
+macro_rules! define_app_dir_shorthands {
+    () => {
+        define_app_dir_shorthands!(without_iri);
+
+        pub mod iri {
+            use std::path::Path;
+
+            use iref::IriBuf;
+
+            use crate::Error;
+
+            #[inline]
+            pub fn app_data_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
+                super::app_dirs(prefix)?.data_iri()
+            }
+
+            #[inline]
+            pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
+                super::app_dirs(prefix)?.config_iri()
+            }
+
+            #[inline]
+            pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
+                super::app_dirs(prefix)?.cache_iri()
+            }
+
+            #[inline]
+            pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
+                super::app_dirs(prefix)?.log_iri()
+            }
+
+            #[inline]
+            pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
+                super::app_dirs(prefix)?.temporary_iri()
+            }
+        }
+    };
+    (without_iri) => {
+        #[derive(Debug, Clone, PartialEq, Eq)]
+        pub struct AppDirs(crate::AppDirs);
+
+        impl AppDirs {
+            #[inline]
+            pub fn new<P: std::convert::AsRef<std::path::Path>>(
+                prefix: P,
+            ) -> Result<Self, crate::Error> {
+                Ok(Self(app_dirs(prefix)?))
+            }
+
+            #[inline]
+            pub fn into_inner(self) -> crate::AppDirs {
+                self.0
+            }
+        }
+
+        impl std::ops::Deref for AppDirs {
+            type Target = crate::AppDirs;
+
+            fn deref(&self) -> &Self::Target {
+                &self.0
+            }
+        }
+
+        impl From<AppDirs> for crate::AppDirs {
+            fn from(dirs: AppDirs) -> Self {
+                dirs.0
+            }
+        }
+
+        #[inline]
+        pub fn app_data_dir<P: std::convert::AsRef<std::path::Path>>(
+            prefix: P,
+        ) -> Result<crate::AbsolutePathBuf, crate::Error> {
+            Ok(app_dirs(prefix)?.data_dir().to_absolute_path_buf())
+        }
+
+        #[inline]
+        pub fn app_config_dir<P: std::convert::AsRef<std::path::Path>>(
+            prefix: P,
+        ) -> Result<crate::AbsolutePathBuf, crate::Error> {
+            Ok(app_dirs(prefix)?.config_dir().to_absolute_path_buf())
+        }
+
+        #[inline]
+        pub fn app_cache_dir<P: std::convert::AsRef<std::path::Path>>(
+            prefix: P,
+        ) -> Result<crate::AbsolutePathBuf, crate::Error> {
+            Ok(app_dirs(prefix)?.cache_dir().to_absolute_path_buf())
+        }
+
+        #[inline]
+        pub fn app_log_dir<P: std::convert::AsRef<std::path::Path>>(
+            prefix: P,
+        ) -> Result<crate::AbsolutePathBuf, crate::Error> {
+            Ok(app_dirs(prefix)?.log_dir().to_absolute_path_buf())
+        }
+
+        #[inline]
+        pub fn app_temporary_dir<P: std::convert::AsRef<std::path::Path>>(
+            prefix: P,
+        ) -> Result<crate::AbsolutePathBuf, crate::Error> {
+            Ok(app_dirs(prefix)?.temporary_dir().to_absolute_path_buf())
+        }
+    };
+}
+pub(crate) use define_app_dir_shorthands;
+
+#[allow(unused_macros)]
 macro_rules! dir {
     (| $x:ident | $($input:tt)*) => {
         DIRS.as_ref()

@@ -1,182 +1,133 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use objc2_foundation::{NSSearchPathDirectory, NSSearchPathDomainMask};
 
-use crate::{AbsolutePathBufExt, Error};
+use crate::{AbsolutePathBuf, Error};
 
-// [spec:pathos:req:macos.dirs.system-dirs]
+use super::search_path;
+
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 #[inline]
-pub fn services_dir() -> &'static Path {
-    static_path!(
+pub fn services_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
         NSSearchPathDirectory::LibraryDirectory,
         NSSearchPathDomainMask::LocalDomainMask,
-        "Services"
+        Some("Services"),
+        "Services",
     )
-    .as_ref()
-    .unwrap()
 }
 
-// [spec:pathos:req:macos.dirs.system-dirs]
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 #[inline]
-pub fn application_support_dir() -> &'static Path {
-    static_path!(
+pub fn application_support_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
         NSSearchPathDirectory::ApplicationSupportDirectory,
-        NSSearchPathDomainMask::LocalDomainMask
+        NSSearchPathDomainMask::LocalDomainMask,
+        None,
+        "Application Support",
     )
-    .as_ref()
-    .unwrap()
 }
 
-// [spec:pathos:req:macos.dirs.system-dirs]
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 #[inline]
-pub fn data_dir() -> &'static Path {
-    application_support_dir()
+pub fn data_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::ApplicationSupportDirectory,
+        NSSearchPathDomainMask::LocalDomainMask,
+        None,
+        "Application Support",
+    )
 }
 
-// [spec:pathos:req:macos.dirs.system-dirs]
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 #[inline]
-pub fn cache_dir() -> &'static Path {
-    static_path!(
+pub fn cache_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
         NSSearchPathDirectory::CachesDirectory,
-        NSSearchPathDomainMask::LocalDomainMask
+        NSSearchPathDomainMask::LocalDomainMask,
+        None,
+        "Caches",
     )
-    .as_ref()
-    .unwrap()
 }
 
-// [spec:pathos:req:macos.dirs.system-dirs]
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 #[inline]
-pub fn log_dir() -> &'static Path {
-    static_path!(
+pub fn log_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
         NSSearchPathDirectory::LibraryDirectory,
         NSSearchPathDomainMask::LocalDomainMask,
-        "Logs"
+        Some("Logs"),
+        "Logs",
     )
-    .as_ref()
-    .unwrap()
 }
 
-// [spec:pathos:def:macos.dirs]
-pub struct AppDirs {
-    data_dir: PathBuf,
-    config_dir: PathBuf,
-    cache_dir: PathBuf,
-    log_dir: PathBuf,
-    temporary_dir: PathBuf,
-}
-
+// [spec:pathos:req:macos.dirs.system-dirs+1]
 pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
-    let prefix = prefix.as_ref();
-    let data_dir = application_support_dir().join(prefix);
-    let cache_dir = cache_dir().join(prefix);
+    let prefix = crate::validate_prefix(prefix.as_ref())?;
+    let data_dir = application_support_dir()?.join_relative(prefix)?;
+    let config_dir = data_dir.join_relative("config")?;
+    let cache_dir = cache_dir()?.join_relative(prefix)?;
+    let temporary_dir = cache_dir.join_relative("tmp")?;
+    let log_dir = log_dir()?.join_relative(prefix)?;
     Ok(crate::AppDirs::from_parts(
-        data_dir.clone().to_absolute_path_buf()?,
-        data_dir.join("config").to_absolute_path_buf()?,
-        cache_dir.clone().to_absolute_path_buf()?,
-        log_dir().join(prefix).to_absolute_path_buf()?,
-        cache_dir.join("tmp").to_absolute_path_buf()?,
+        data_dir,
+        config_dir,
+        cache_dir,
+        log_dir,
+        temporary_dir,
     ))
 }
 
-// [spec:pathos:req:macos.dirs.system-dirs]
-impl AppDirs {
-    pub fn new<P>(prefix: P) -> Result<Self, Error>
-    where
-        P: Into<PathBuf>,
-    {
-        let prefix = prefix.into();
+// [spec:pathos:def:macos.dirs+1]
+// [spec:pathos:req:macos.dirs.system-dirs+1]
+crate::define_app_dir_shorthands!();
 
-        let data_dir = application_support_dir().join(&prefix);
-        let cache_dir = cache_dir().join(&prefix);
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
 
-        let app_dirs = Self {
-            config_dir: data_dir.join("config"),
-            temporary_dir: cache_dir.join("tmp"),
-            log_dir: log_dir().join(&prefix),
-            data_dir,
-            cache_dir,
-        };
+    // [spec:pathos:req:macos.dirs.system-dirs+1/test]
+    #[test]
+    fn system_dirs_are_pure_and_unified() {
+        let prefix = "pathos-system-test-app";
+        assert_eq!(
+            services_dir().unwrap().to_path(),
+            Path::new("/Library/Services")
+        );
+        assert_eq!(
+            application_support_dir().unwrap().to_path(),
+            Path::new("/Library/Application Support")
+        );
+        assert_eq!(data_dir().unwrap(), application_support_dir().unwrap());
+        assert_eq!(cache_dir().unwrap().to_path(), Path::new("/Library/Caches"));
+        assert_eq!(log_dir().unwrap().to_path(), Path::new("/Library/Logs"));
 
-        app_dirs.create()?;
+        let app = AppDirs::new(prefix).unwrap();
+        assert_eq!(app, app.clone());
+        assert_eq!(app.data_dir(), app_data_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.config_dir(), app_config_dir(prefix).unwrap().as_ref());
+        assert!(app.config_dir().ends_with("config"));
+        assert_eq!(app.cache_dir(), app_cache_dir(prefix).unwrap().as_ref());
+        assert_eq!(
+            app.temporary_dir(),
+            app_temporary_dir(prefix).unwrap().as_ref()
+        );
+        assert_eq!(app.log_dir(), app_log_dir(prefix).unwrap().as_ref());
+        assert!(!app.data_dir().exists());
 
-        Ok(app_dirs)
-    }
-
-    pub fn create(&self) -> Result<(), Error> {
-        crate::create_all_paths([
-            self.data_dir(),
-            self.config_dir(),
-            self.cache_dir(),
-            self.temporary_dir(),
-            self.log_dir(),
-        ])
-    }
-
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
-    }
-
-    pub fn config_dir(&self) -> &Path {
-        &self.config_dir
-    }
-
-    pub fn cache_dir(&self) -> &Path {
-        &self.cache_dir
-    }
-
-    pub fn log_dir(&self) -> &Path {
-        &self.log_dir
-    }
-
-    pub fn temporary_dir(&self) -> &Path {
-        &self.temporary_dir
-    }
-}
-
-// [spec:pathos:req:macos.dirs.system-dirs]
-#[inline]
-pub fn app_config_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    data_dir().join(prefix.as_ref())
-}
-
-// [spec:pathos:req:macos.dirs.system-dirs]
-#[inline]
-pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    cache_dir().join(prefix.as_ref())
-}
-
-// [spec:pathos:req:macos.dirs.system-dirs]
-#[inline]
-pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    app_cache_dir(prefix).join("tmp")
-}
-
-// [spec:pathos:req:macos.dirs.system-dirs]
-#[inline]
-pub fn app_log_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
-    log_dir().join(prefix.as_ref())
-}
-
-// [spec:pathos:def:macos.dirs]
-pub mod iri {
-    use crate::Error;
-    use crate::path::absolute::AbsolutePathBufExt;
-    use iref::IriBuf;
-    use std::path::Path;
-
-    // [spec:pathos:req:macos.dirs.system-dirs]
-    #[inline]
-    pub fn app_temporary_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_temporary_dir(prefix)
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
-    }
-
-    // [spec:pathos:req:macos.dirs.system-dirs]
-    #[inline]
-    pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_cache_dir(prefix)
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
+        assert_eq!(app.data_iri().unwrap(), iri::app_data_dir(prefix).unwrap());
+        assert_eq!(
+            app.config_iri().unwrap(),
+            iri::app_config_dir(prefix).unwrap()
+        );
+        assert_eq!(
+            app.cache_iri().unwrap(),
+            iri::app_cache_dir(prefix).unwrap()
+        );
+        assert_eq!(app.log_iri().unwrap(), iri::app_log_dir(prefix).unwrap());
+        assert_eq!(
+            app.temporary_iri().unwrap(),
+            iri::app_temporary_dir(prefix).unwrap()
+        );
     }
 }

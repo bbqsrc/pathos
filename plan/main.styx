@@ -392,6 +392,13 @@ children (
                                 kind @decision
                                 text "supersedes platforms.macos: Superseded by pathos 0.4 objc2-foundation macOS provider with pure getters and unified system dirs"
                             }
+
+                            {
+                                at 2026-12-08T11:13:33.508434Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
 

@@ -1,293 +1,249 @@
+use std::path::Path;
+
 use objc2_foundation::{NSSearchPathDirectory, NSSearchPathDomainMask};
-use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 
-use crate::{AbsolutePathBufExt, Error};
+use crate::{AbsolutePath, AbsolutePathBuf, Error};
 
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(Dirs::new);
+#[cfg(target_os = "macos")]
+use crate::AbsolutePathBufExt;
 
-// [spec:pathos:def:macos.dirs]
+use super::search_path;
+
+// [spec:pathos:def:macos.dirs+1]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dirs {
-    home_dir: PathBuf,
-    data_dir: &'static PathBuf,
-    cache_dir: &'static PathBuf,
-    log_dir: &'static PathBuf,
-    prefs_dir: &'static PathBuf,
-    services_dir: &'static PathBuf,
+    home_dir: AbsolutePathBuf,
+    data_dir: AbsolutePathBuf,
+    cache_dir: AbsolutePathBuf,
+    log_dir: AbsolutePathBuf,
+    prefs_dir: AbsolutePathBuf,
+    services_dir: AbsolutePathBuf,
 }
 
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-impl Dirs {
-    fn application_support_dir(&self) -> &Path {
-        self.data_dir
-    }
-
-    fn log_dir(&self) -> &Path {
-        self.log_dir
-    }
-
-    fn preferences_dir(&self) -> &Path {
-        self.prefs_dir
-    }
-
-    fn services_dir(&self) -> &Path {
-        self.services_dir
-    }
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
 #[cfg(target_os = "ios")]
-fn _home_dir() -> PathBuf {
+pub fn home_dir() -> Result<AbsolutePathBuf, Error> {
+    use crate::AbsolutePathBufExt;
     #[allow(deprecated)]
     std::env::home_dir()
-        .expect("no container found for current app when attempting to get home dir")
+        .and_then(|p| p.into_absolute_path_buf().ok())
+        .ok_or(Error::NotFound("Home"))
 }
 
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
 #[cfg(target_os = "macos")]
-fn _home_dir() -> PathBuf {
+pub fn home_dir() -> Result<AbsolutePathBuf, Error> {
     let fm = objc2_foundation::NSFileManager::defaultManager();
     let url = fm.homeDirectoryForCurrentUser();
-    PathBuf::from(url.path().expect("home directory URL has path").to_string())
+    let ns_string = url.path().ok_or(Error::NotFound("Home"))?;
+    Ok(std::path::PathBuf::from(ns_string.to_string()).into_absolute_path_buf()?)
 }
 
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn application_support_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::ApplicationSupportDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        None,
+        "Application Support",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn data_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::ApplicationSupportDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        None,
+        "Application Support",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn preferences_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::LibraryDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        Some("Preferences"),
+        "Preferences",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn cache_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::CachesDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        None,
+        "Caches",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn log_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::LibraryDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        Some("Logs"),
+        "Logs",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
+#[inline]
+pub fn services_dir() -> Result<AbsolutePathBuf, Error> {
+    search_path(
+        NSSearchPathDirectory::LibraryDirectory,
+        NSSearchPathDomainMask::UserDomainMask,
+        Some("Services"),
+        "Services",
+    )
+}
+
+// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1]
 impl Dirs {
     pub fn new() -> Result<Self, Error> {
-        let home_dir = _home_dir();
-
-        let dirs = (|| -> Result<Dirs, &Error> {
-            Ok(Self {
-                data_dir: static_path!(
-                    NSSearchPathDirectory::ApplicationSupportDirectory,
-                    NSSearchPathDomainMask::UserDomainMask
-                )
-                .as_ref()?,
-                cache_dir: static_path!(
-                    NSSearchPathDirectory::CachesDirectory,
-                    NSSearchPathDomainMask::UserDomainMask
-                )
-                .as_ref()?,
-                log_dir: static_path!(
-                    NSSearchPathDirectory::LibraryDirectory,
-                    NSSearchPathDomainMask::UserDomainMask,
-                    "Logs"
-                )
-                .as_ref()?,
-                prefs_dir: static_path!(
-                    NSSearchPathDirectory::LibraryDirectory,
-                    NSSearchPathDomainMask::UserDomainMask,
-                    "Preferences"
-                )
-                .as_ref()?,
-                services_dir: static_path!(
-                    NSSearchPathDirectory::LibraryDirectory,
-                    NSSearchPathDomainMask::UserDomainMask,
-                    "Services"
-                )
-                .as_ref()?,
-                home_dir,
-            })
-        })()
-        .map_err(|e| e.clone())?;
-
-        Ok(dirs)
+        Ok(Self {
+            home_dir: home_dir()?,
+            data_dir: application_support_dir()?,
+            cache_dir: cache_dir()?,
+            log_dir: log_dir()?,
+            prefs_dir: preferences_dir()?,
+            services_dir: services_dir()?,
+        })
     }
 
-    pub fn home_dir(&self) -> &Path {
+    pub fn home_dir(&self) -> &AbsolutePath {
         &self.home_dir
     }
 
-    pub fn data_dir(&self) -> &Path {
-        self.data_dir
+    pub fn application_support_dir(&self) -> &AbsolutePath {
+        &self.data_dir
     }
 
-    pub fn cache_dir(&self) -> &Path {
-        self.cache_dir
+    pub fn data_dir(&self) -> &AbsolutePath {
+        &self.data_dir
+    }
+
+    pub fn cache_dir(&self) -> &AbsolutePath {
+        &self.cache_dir
+    }
+
+    pub fn log_dir(&self) -> &AbsolutePath {
+        &self.log_dir
+    }
+
+    pub fn preferences_dir(&self) -> &AbsolutePath {
+        &self.prefs_dir
+    }
+
+    pub fn services_dir(&self) -> &AbsolutePath {
+        &self.services_dir
     }
 }
 
 pub(crate) fn user_dirs() -> Result<crate::UserDirs, Error> {
     let d = Dirs::new()?;
     Ok(crate::UserDirs::from_parts(
-        d.home_dir().to_path_buf().to_absolute_path_buf()?,
-        d.data_dir().to_path_buf().to_absolute_path_buf()?,
-        d.cache_dir().to_path_buf().to_absolute_path_buf()?,
+        d.home_dir,
+        d.data_dir,
+        d.cache_dir,
     ))
 }
 
+// [spec:pathos:req:macos.dirs.user-app-dirs+1]
 pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
-    let prefix = prefix.as_ref();
+    let prefix = crate::validate_prefix(prefix.as_ref())?;
     let dirs = Dirs::new()?;
-    let data_dir = dirs.application_support_dir().join(prefix);
-    let cache_dir = dirs.cache_dir().join(prefix);
+    let data_dir = dirs.application_support_dir().join_relative(prefix)?;
+    let config_dir = data_dir.join_relative("config")?;
+    let cache_dir = dirs.cache_dir().join_relative(prefix)?;
+    let temporary_dir = cache_dir.join_relative("tmp")?;
+    let log_dir = dirs.log_dir().join_relative(prefix)?;
     Ok(crate::AppDirs::from_parts(
-        data_dir.clone().to_absolute_path_buf()?,
-        data_dir.join("config").to_absolute_path_buf()?,
-        cache_dir.clone().to_absolute_path_buf()?,
-        dirs.log_dir().join(prefix).to_absolute_path_buf()?,
-        cache_dir.join("tmp").to_absolute_path_buf()?,
+        data_dir,
+        config_dir,
+        cache_dir,
+        log_dir,
+        temporary_dir,
     ))
 }
 
-// [spec:pathos:def:macos.dirs]
-pub struct AppDirs {
-    data_dir: PathBuf,
-    config_dir: PathBuf,
-    cache_dir: PathBuf,
-    log_dir: PathBuf,
-    temporary_dir: PathBuf,
-}
+// [spec:pathos:def:macos.dirs+1]
+// [spec:pathos:req:macos.dirs.user-app-dirs+1]
+crate::define_app_dir_shorthands!();
 
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-impl AppDirs {
-    pub fn new<P>(prefix: P) -> Result<Self, Error>
-    where
-        P: Into<PathBuf>,
-    {
-        let prefix = prefix.into();
-        let dirs = Dirs::new()?;
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
 
-        let data_dir = dirs.application_support_dir().join(&prefix);
-        let cache_dir = dirs.cache_dir().join(&prefix);
-
-        let user_dirs = Self {
-            config_dir: data_dir.join("config"),
-            temporary_dir: cache_dir.join("tmp"),
-            log_dir: dirs.log_dir().join(&prefix),
-            data_dir,
-            cache_dir,
-        };
-
-        user_dirs.create()?;
-
-        Ok(user_dirs)
+    // [spec:pathos:def:macos.dirs+1/test]
+    // [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache+1/test]
+    #[test]
+    fn user_base_dirs_resolve_freshly() {
+        let dirs = Dirs::new().unwrap();
+        assert_eq!(dirs, dirs.clone());
+        assert_eq!(dirs.home_dir(), home_dir().unwrap().as_ref());
+        assert_eq!(
+            dirs.application_support_dir(),
+            application_support_dir().unwrap().as_ref()
+        );
+        assert_eq!(dirs.data_dir(), data_dir().unwrap().as_ref());
+        assert_eq!(dirs.cache_dir(), cache_dir().unwrap().as_ref());
+        assert_eq!(dirs.log_dir(), log_dir().unwrap().as_ref());
+        assert_eq!(dirs.preferences_dir(), preferences_dir().unwrap().as_ref());
+        assert_eq!(dirs.services_dir(), services_dir().unwrap().as_ref());
+        assert!(
+            dirs.application_support_dir()
+                .ends_with("Library/Application Support")
+        );
+        assert!(dirs.cache_dir().ends_with("Library/Caches"));
+        assert!(dirs.log_dir().ends_with("Library/Logs"));
+        assert!(dirs.preferences_dir().ends_with("Library/Preferences"));
+        assert!(dirs.services_dir().ends_with("Library/Services"));
     }
 
-    pub fn create(&self) -> Result<(), Error> {
-        crate::create_all_paths([
-            self.data_dir(),
-            self.config_dir(),
-            self.cache_dir(),
-            self.temporary_dir(),
-            self.log_dir(),
-        ])
-    }
+    // [spec:pathos:req:macos.dirs.user-app-dirs+1/test]
+    #[test]
+    fn user_app_dirs_are_pure_and_match_shorthands() {
+        let prefix = "pathos-pure-nonexistent-test-app";
+        let app = AppDirs::new(prefix).unwrap();
+        assert_eq!(app, app.clone());
+        assert!(!app.data_dir().exists());
+        assert!(!app.config_dir().exists());
+        assert!(!app.cache_dir().exists());
+        assert!(!app.temporary_dir().exists());
+        assert!(!app.log_dir().exists());
 
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
-    }
+        assert_eq!(app.data_dir(), app_data_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.config_dir(), app_config_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.cache_dir(), app_cache_dir(prefix).unwrap().as_ref());
+        assert_eq!(app.log_dir(), app_log_dir(prefix).unwrap().as_ref());
+        assert_eq!(
+            app.temporary_dir(),
+            app_temporary_dir(prefix).unwrap().as_ref()
+        );
+        assert!(app.config_dir().ends_with("config"));
+        assert!(app.temporary_dir().ends_with("tmp"));
 
-    pub fn config_dir(&self) -> &Path {
-        &self.config_dir
-    }
-
-    pub fn cache_dir(&self) -> &Path {
-        &self.cache_dir
-    }
-
-    pub fn log_dir(&self) -> &Path {
-        &self.log_dir
-    }
-
-    pub fn temporary_dir(&self) -> &Path {
-        &self.temporary_dir
-    }
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn home_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.home_dir())
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn application_support_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.application_support_dir())
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn data_dir() -> Result<&'static Path, Error> {
-    application_support_dir()
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn preferences_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.preferences_dir())
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn cache_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.cache_dir())
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn log_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.log_dir())
-}
-
-// [spec:pathos:sem:macos.dirs.nsfilemanager-user-cache]
-#[inline]
-pub fn services_dir() -> Result<&'static Path, Error> {
-    dir!(|x| x.services_dir())
-}
-
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-#[inline]
-pub fn app_data_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.data_dir().to_path_buf())
-}
-
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-#[inline]
-pub fn app_config_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.config_dir().to_path_buf())
-}
-
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-#[inline]
-pub fn app_log_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.log_dir().to_path_buf())
-}
-
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-#[inline]
-pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.cache_dir().to_path_buf())
-}
-
-// [spec:pathos:req:macos.dirs.user-app-dirs]
-#[inline]
-pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<PathBuf, Error> {
-    AppDirs::new(prefix).map(|x| x.temporary_dir().to_path_buf())
-}
-
-// [spec:pathos:def:macos.dirs]
-pub mod iri {
-    use crate::Error;
-    use crate::path::absolute::AbsolutePathBufExt;
-    use iref::IriBuf;
-    use std::path::PathBuf;
-
-    // [spec:pathos:req:macos.dirs.user-app-dirs]
-    #[inline]
-    pub fn app_cache_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_cache_dir(prefix)?
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
-    }
-
-    // [spec:pathos:req:macos.dirs.user-app-dirs]
-    #[inline]
-    pub fn app_temporary_dir<P: Into<PathBuf>>(prefix: P) -> Result<IriBuf, Error> {
-        Ok(super::app_temporary_dir(prefix)?
-            .to_absolute_path_buf()?
-            .to_file_iri()?)
+        assert_eq!(app.data_iri().unwrap(), iri::app_data_dir(prefix).unwrap());
+        assert_eq!(
+            app.config_iri().unwrap(),
+            iri::app_config_dir(prefix).unwrap()
+        );
+        assert_eq!(
+            app.cache_iri().unwrap(),
+            iri::app_cache_dir(prefix).unwrap()
+        );
+        assert_eq!(app.log_iri().unwrap(), iri::app_log_dir(prefix).unwrap());
+        assert_eq!(
+            app.temporary_iri().unwrap(),
+            iri::app_temporary_dir(prefix).unwrap()
+        );
     }
 }

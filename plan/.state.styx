@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:13:06.694648Z
+last_sync_at 2026-12-08T11:14:39.297766Z
 
 rule_versions (
     {id android.container, version 1}
@@ -195,6 +195,22 @@ impl_evidence (
         {id path.absolute.file-iri-encoding, version 1}
         {id path.absolute.prefix-and-root, version 1}
         {id path.absolute.validation, version 1}
+    )}
+    {id v04.platforms.macos, covered_rules (
+        macos.dirs
+        macos.dirs.nsfilemanager-user-cache
+        macos.dirs.system-dirs
+        macos.dirs.user-app-dirs
+    ), covered_claims (
+        {impl_name main, rule macos.dirs}
+        {impl_name main, rule macos.dirs.nsfilemanager-user-cache}
+        {impl_name main, rule macos.dirs.system-dirs}
+        {impl_name main, rule macos.dirs.user-app-dirs}
+    ), rule_versions_seen (
+        {id macos.dirs, version 1}
+        {id macos.dirs.nsfilemanager-user-cache, version 1}
+        {id macos.dirs.system-dirs, version 1}
+        {id macos.dirs.user-app-dirs, version 1}
     )}
     {id v04.xdg, covered_rules (
         xdg.base-dirs
