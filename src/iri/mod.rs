@@ -1,9 +1,38 @@
 use std::{borrow::Cow, ffi::OsString, path::PathBuf};
 
-use iref::IriBuf;
+use iref::{Iri, IriBuf};
 use percent_encoding::percent_decode_str;
 
 use crate::path::absolute::AbsolutePathBuf;
+
+pub trait IriExt {
+    fn to_path_buf(&self) -> Result<PathBuf, Error>;
+    fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, Error>;
+}
+
+impl IriExt for Iri {
+    fn to_path_buf(&self) -> Result<PathBuf, Error> {
+        let buf =
+            IriBuf::new(self.as_str().to_string()).map_err(|e| Error::InvalidIri(e.to_string()))?;
+        IriBufExt::to_path_buf(&buf)
+    }
+
+    fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, Error> {
+        let pb = self.to_path_buf()?;
+        pb.try_into().map_err(|_| Error::InvalidComponent)
+    }
+}
+
+impl IriExt for IriBuf {
+    fn to_path_buf(&self) -> Result<PathBuf, Error> {
+        IriBufExt::to_path_buf(self)
+    }
+
+    fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, Error> {
+        let pb = IriBufExt::to_path_buf(self)?;
+        pb.try_into().map_err(|_| Error::InvalidComponent)
+    }
+}
 
 // [spec:pathos:def:iri.decode]
 pub trait IriBufExt {
@@ -230,8 +259,18 @@ mod tests {
     fn rejects_empty_file_path() {
         let iri = IriBuf::new("file:".to_string()).unwrap();
         assert!(matches!(
-            iri.to_path_buf(),
+            IriBufExt::to_path_buf(&iri),
             Err(crate::iri::Error::NotAbsolute)
         ));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn borrowed_iri_decodes_to_absolute_path() {
+        use crate::iri::IriExt;
+        let iri = iref::Iri::new("file:///tmp/pathos").unwrap();
+        let abs = iri.to_absolute_path_buf().unwrap();
+        assert_eq!(abs.to_path(), std::path::Path::new("/tmp/pathos"));
+        assert_eq!(iri.to_path_buf().unwrap(), PathBuf::from("/tmp/pathos"));
     }
 }

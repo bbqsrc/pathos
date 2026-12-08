@@ -30,7 +30,7 @@ impl std::error::Error for TryFromError {}
 
 // [spec:pathos:def:path.absolute]
 #[repr(transparent)]
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct AbsolutePath(OsStr);
 
 impl Deref for AbsolutePath {
@@ -38,6 +38,12 @@ impl Deref for AbsolutePath {
 
     fn deref(&self) -> &Self::Target {
         std::path::Path::new(&self.0)
+    }
+}
+
+impl AsRef<std::path::Path> for AbsolutePath {
+    fn as_ref(&self) -> &std::path::Path {
+        self.to_path()
     }
 }
 
@@ -88,12 +94,26 @@ impl AbsolutePath {
     pub fn to_absolute_path_buf(&self) -> AbsolutePathBuf {
         AbsolutePathBuf(self.0.to_os_string())
     }
+
+    pub fn to_file_iri(&self) -> Result<IriBuf, crate::iri::Error> {
+        file_path(self.to_path())
+    }
+
+    pub fn to_iri(&self) -> Result<IriBuf, crate::iri::Error> {
+        self.to_file_iri()
+    }
 }
 
 // [spec:pathos:def:path.absolute]
 #[repr(transparent)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AbsolutePathBuf(pub(crate) OsString);
+
+impl AsRef<AbsolutePath> for AbsolutePathBuf {
+    fn as_ref(&self) -> &AbsolutePath {
+        self
+    }
+}
 
 // [spec:pathos:req:path.absolute.validation]
 impl TryFrom<std::path::PathBuf> for AbsolutePathBuf {
@@ -216,5 +236,31 @@ pub trait AbsolutePathBufExt {
 impl AbsolutePathBufExt for std::path::PathBuf {
     fn to_absolute_path_buf(&self) -> Result<AbsolutePathBuf, TryFromError> {
         self.clone().try_into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    #[cfg(unix)]
+    fn absolute_path_ref_converts_to_iri() {
+        use std::path::Path;
+        let abs = Path::new("/tmp/pathos").to_absolute_path().unwrap();
+        assert_eq!(abs.as_ref(), Path::new("/tmp/pathos"));
+        assert_eq!(abs.to_iri().unwrap(), abs.to_file_iri().unwrap());
+    }
+
+    #[test]
+    fn rejects_relative_and_parent_paths() {
+        assert!(
+            PathBuf::from("relative/path")
+                .to_absolute_path_buf()
+                .is_err()
+        );
+        #[cfg(unix)]
+        assert!(PathBuf::from("/tmp/../etc").to_absolute_path_buf().is_err());
     }
 }

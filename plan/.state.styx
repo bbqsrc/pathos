@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:04:59.594515Z
+last_sync_at 2026-12-08T11:08:57.400393Z
 
 rule_versions (
     {id android.container, version 1}
@@ -168,6 +168,16 @@ impl_evidence (
         {id windows.dirs.known-folder-user-layout, version 0}
         {id windows.dirs.system-dirs, version 0}
         {id windows.dirs.user-app-dirs, version 0}
+    )}
+    {id v04.core, covered_rules (
+        core.contract
+        core.contract.platform-reexports
+    ), covered_claims (
+        {impl_name main, rule core.contract}
+        {impl_name main, rule core.contract.platform-reexports}
+    ), rule_versions_seen (
+        {id core.contract, version 1}
+        {id core.contract.platform-reexports, version 1}
     )}
     {id xdg, covered_rules (
         xdg.base-dirs

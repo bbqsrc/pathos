@@ -284,6 +284,13 @@ children (
                         kind @decision
                         text "supersedes core: Superseded by pathos 0.4 concrete AppDirs/UserDirs DX redesign and unified Error contract"
                     }
+
+                    {
+                        at 2026-12-08T11:05:56.360703Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
                 )
             }
 

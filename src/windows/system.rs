@@ -1,6 +1,5 @@
-use crate::Error;
+use crate::{AbsolutePathBufExt, Error};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 // [spec:pathos:req:windows.dirs.system-dirs]
 #[inline]
@@ -19,9 +18,23 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
+    let prefix = prefix.as_ref();
+    let base = config_dir()?;
+    let data_dir = base.join(prefix);
+    let cache_dir = data_dir.join("cache");
+    Ok(crate::AppDirs::from_parts(
+        data_dir.clone().to_absolute_path_buf()?,
+        data_dir.join("config").to_absolute_path_buf()?,
+        cache_dir.clone().to_absolute_path_buf()?,
+        data_dir.join("log").to_absolute_path_buf()?,
+        cache_dir.join("tmp").to_absolute_path_buf()?,
+    ))
+}
+
 // [spec:pathos:req:windows.dirs.system-dirs]
-impl crate::AppDirs for AppDirs {
-    fn new<P>(prefix: P) -> Result<Self, Error>
+impl AppDirs {
+    pub fn new<P>(prefix: P) -> Result<Self, Error>
     where
         P: Into<PathBuf>,
     {
@@ -45,40 +58,33 @@ impl crate::AppDirs for AppDirs {
         Ok(user_dirs)
     }
 
-    fn create(&self) -> Result<(), Error> {
-        let dirs = [
+    pub fn create(&self) -> Result<(), Error> {
+        crate::create_all_paths([
             self.data_dir(),
             self.config_dir(),
             self.cache_dir(),
             self.temporary_dir(),
             self.log_dir(),
-        ];
-
-        for dir in dirs.iter() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
-        }
-
-        Ok(())
+        ])
     }
 
-    fn data_dir(&self) -> &Path {
+    pub fn data_dir(&self) -> &Path {
         &self.data_dir
     }
 
-    fn config_dir(&self) -> &Path {
+    pub fn config_dir(&self) -> &Path {
         &self.config_dir
     }
 
-    fn cache_dir(&self) -> &Path {
+    pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
 
-    fn log_dir(&self) -> &Path {
+    pub fn log_dir(&self) -> &Path {
         &self.log_dir
     }
 
-    fn temporary_dir(&self) -> &Path {
+    pub fn temporary_dir(&self) -> &Path {
         &self.temporary_dir
     }
 }
@@ -148,5 +154,30 @@ mod tests {
             app_temporary_dir("Special Company/Bad App").unwrap(),
             Path::new(r"C:\ProgramData\Special Company\Bad App\cache\tmp\")
         )
+    }
+
+    #[test]
+    fn system_app_dirs_matches_free_functions() {
+        let dirs = app_dirs("Special Company/Bad App").unwrap();
+        assert_eq!(
+            dirs.data_dir().to_path(),
+            app_data_dir("Special Company/Bad App").unwrap()
+        );
+        assert_eq!(
+            dirs.config_dir().to_path(),
+            app_config_dir("Special Company/Bad App").unwrap()
+        );
+        assert_eq!(
+            dirs.cache_dir().to_path(),
+            app_cache_dir("Special Company/Bad App").unwrap()
+        );
+        assert_eq!(
+            dirs.log_dir().to_path(),
+            app_log_dir("Special Company/Bad App").unwrap()
+        );
+        assert_eq!(
+            dirs.temporary_dir().to_path(),
+            app_temporary_dir("Special Company/Bad App").unwrap()
+        );
     }
 }

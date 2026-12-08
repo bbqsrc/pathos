@@ -2,6 +2,13 @@
 
 pub use iref;
 
+// [spec:pathos:def:core.contract+1]
+pub use crate::iri::{IriBufExt, IriExt};
+// [spec:pathos:def:core.contract+1]
+pub use crate::path::absolute::{
+    AbsolutePath, AbsolutePathBuf, AbsolutePathBufExt, AbsolutePathExt,
+};
+
 #[allow(unused_macros)]
 macro_rules! dir {
     (| $x:ident | $($input:tt)*) => {
@@ -11,16 +18,22 @@ macro_rules! dir {
     }
 }
 
-// [spec:pathos:req:core.contract.platform-reexports]
+// [spec:pathos:req:core.contract.platform-reexports+1]
 pub mod iri;
 pub mod path;
 
-// [spec:pathos:req:core.contract.platform-reexports]
+// [spec:pathos:req:core.contract.platform-reexports+1]
 #[cfg(any(target_os = "android", all(unix, feature = "android")))]
 pub mod android;
 #[cfg(any(target_os = "ios", all(target_vendor = "apple", feature = "ios")))]
 pub mod ios;
-#[cfg(any(target_os = "linux", feature = "linux"))]
+#[cfg(any(
+    all(
+        unix,
+        not(any(target_os = "android", target_os = "ios", target_os = "macos"))
+    ),
+    feature = "linux"
+))]
 pub mod linux;
 #[cfg(target_vendor = "apple")]
 pub mod macos;
@@ -29,24 +42,30 @@ pub mod windows;
 #[cfg(any(unix, feature = "xdg"))]
 pub mod xdg;
 
-// [spec:pathos:req:core.contract.platform-reexports]
+// [spec:pathos:req:core.contract.platform-reexports+1]
 #[cfg(target_os = "android")]
 pub use android::system;
 #[cfg(target_os = "ios")]
 pub use ios::system;
-#[cfg(target_os = "linux")]
+#[cfg(all(
+    unix,
+    not(any(target_os = "android", target_os = "ios", target_os = "macos"))
+))]
 pub use linux::system;
 #[cfg(target_os = "macos")]
 pub use macos::system;
 #[cfg(windows)]
 pub use windows::system;
 
-// [spec:pathos:req:core.contract.platform-reexports]
+// [spec:pathos:req:core.contract.platform-reexports+1]
 #[cfg(target_os = "android")]
 pub use android::user;
 #[cfg(target_os = "ios")]
 pub use ios::user;
-#[cfg(target_os = "linux")]
+#[cfg(all(
+    unix,
+    not(any(target_os = "android", target_os = "ios", target_os = "macos"))
+))]
 pub use linux::user;
 #[cfg(target_os = "macos")]
 pub use macos::user;
@@ -56,42 +75,315 @@ pub use windows::user;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-// [spec:pathos:def:core.contract]
+use iref::IriBuf;
+
+// [spec:pathos:def:core.contract+1]
+#[non_exhaustive]
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum Error {
     #[error("No directory found for: {0}")]
     NotFound(&'static str),
 
-    #[error("Directory resolution failed: {0}")]
-    DirectoryResolutionFailed(&'static str),
-
     #[error("Failed to create directory for path: '{}'", .1.display())]
     CreateDirectoryFailed(#[source] Arc<std::io::Error>, PathBuf),
 
-    #[error("Failed to convert path to IRI")]
+    #[error("Failed to convert path to IRI: {0}")]
     IriConversionFailed(#[from] crate::iri::Error),
 
-    #[error("Path not absolute")]
+    #[error("Path not absolute: {0}")]
     PathNotAbsolute(#[from] crate::path::absolute::TryFromError),
+
+    #[error("Android container path has not been initialized")]
+    ContainerNotInitialized,
 }
 
-// [spec:pathos:def:core.contract]
-pub trait AppDirs: Sized {
-    fn new<P>(prefix: P) -> Result<Self, Error>
-    where
-        P: Into<PathBuf>;
-    fn create(&self) -> Result<(), Error>;
-    fn data_dir(&self) -> &Path;
-    fn config_dir(&self) -> &Path;
-    fn cache_dir(&self) -> &Path;
-    fn log_dir(&self) -> &Path;
-    fn temporary_dir(&self) -> &Path;
+// [spec:pathos:req:core.contract.platform-reexports+1]
+pub(crate) fn ensure_dir(path: &AbsolutePath, private_mode: bool) -> Result<&AbsolutePath, Error> {
+    std::fs::create_dir_all(path.to_path())
+        .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), path.to_path_buf()))?;
+
+    #[cfg(unix)]
+    if private_mode {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path.to_path(), std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), path.to_path_buf()))?;
+    }
+
+    #[cfg(not(unix))]
+    let _ = private_mode;
+
+    Ok(path)
 }
 
-// [spec:pathos:def:core.contract]
-pub trait UserDirs: Sized {
-    fn new() -> Result<Self, Error>;
-    fn home_dir(&self) -> &Path;
-    fn data_dir(&self) -> &Path;
-    fn cache_dir(&self) -> &Path;
+#[allow(dead_code)]
+pub(crate) fn create_all_paths(dirs: [&Path; 5]) -> Result<(), Error> {
+    for dir in dirs {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_prefix(prefix: &Path) -> Result<&Path, Error> {
+    use std::path::Component;
+    if prefix
+        .components()
+        .any(|c| !matches!(c, Component::Normal(_)))
+    {
+        return Err(Error::PathNotAbsolute(
+            crate::path::absolute::TryFromError::ContainsRelComponents,
+        ));
+    }
+    Ok(prefix)
+}
+
+// [spec:pathos:def:core.contract+1]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppDirs {
+    data_dir: AbsolutePathBuf,
+    config_dir: AbsolutePathBuf,
+    cache_dir: AbsolutePathBuf,
+    log_dir: AbsolutePathBuf,
+    temporary_dir: AbsolutePathBuf,
+}
+
+// [spec:pathos:def:core.contract+1]
+// [spec:pathos:req:core.contract.platform-reexports+1]
+impl AppDirs {
+    pub(crate) fn from_parts(
+        data_dir: AbsolutePathBuf,
+        config_dir: AbsolutePathBuf,
+        cache_dir: AbsolutePathBuf,
+        log_dir: AbsolutePathBuf,
+        temporary_dir: AbsolutePathBuf,
+    ) -> Self {
+        Self {
+            data_dir,
+            config_dir,
+            cache_dir,
+            log_dir,
+            temporary_dir,
+        }
+    }
+
+    pub fn user<P: AsRef<Path>>(prefix: P) -> Result<Self, Error> {
+        let prefix = validate_prefix(prefix.as_ref())?;
+        crate::user::app_dirs(prefix)
+    }
+
+    pub fn system<P: AsRef<Path>>(prefix: P) -> Result<Self, Error> {
+        let prefix = validate_prefix(prefix.as_ref())?;
+        crate::system::app_dirs(prefix)
+    }
+
+    pub fn data_dir(&self) -> &AbsolutePath {
+        &self.data_dir
+    }
+
+    pub fn config_dir(&self) -> &AbsolutePath {
+        &self.config_dir
+    }
+
+    pub fn cache_dir(&self) -> &AbsolutePath {
+        &self.cache_dir
+    }
+
+    pub fn log_dir(&self) -> &AbsolutePath {
+        &self.log_dir
+    }
+
+    pub fn temporary_dir(&self) -> &AbsolutePath {
+        &self.temporary_dir
+    }
+
+    pub fn create_all(&self) -> Result<(), Error> {
+        ensure_dir(self.data_dir(), false)?;
+        ensure_dir(self.config_dir(), false)?;
+        ensure_dir(self.cache_dir(), false)?;
+        ensure_dir(self.log_dir(), false)?;
+        ensure_dir(self.temporary_dir(), true)?;
+        Ok(())
+    }
+
+    pub fn ensure_data_dir(&self) -> Result<&AbsolutePath, Error> {
+        ensure_dir(self.data_dir(), false)
+    }
+
+    pub fn ensure_config_dir(&self) -> Result<&AbsolutePath, Error> {
+        ensure_dir(self.config_dir(), false)
+    }
+
+    pub fn ensure_cache_dir(&self) -> Result<&AbsolutePath, Error> {
+        ensure_dir(self.cache_dir(), false)
+    }
+
+    pub fn ensure_log_dir(&self) -> Result<&AbsolutePath, Error> {
+        ensure_dir(self.log_dir(), false)
+    }
+
+    pub fn ensure_temporary_dir(&self) -> Result<&AbsolutePath, Error> {
+        ensure_dir(self.temporary_dir(), true)
+    }
+
+    pub fn data_iri(&self) -> Result<IriBuf, Error> {
+        Ok(self.data_dir().to_iri()?)
+    }
+
+    pub fn config_iri(&self) -> Result<IriBuf, Error> {
+        Ok(self.config_dir().to_iri()?)
+    }
+
+    pub fn cache_iri(&self) -> Result<IriBuf, Error> {
+        Ok(self.cache_dir().to_iri()?)
+    }
+
+    pub fn log_iri(&self) -> Result<IriBuf, Error> {
+        Ok(self.log_dir().to_iri()?)
+    }
+
+    pub fn temporary_iri(&self) -> Result<IriBuf, Error> {
+        Ok(self.temporary_dir().to_iri()?)
+    }
+}
+
+// [spec:pathos:def:core.contract+1]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserDirs {
+    home_dir: AbsolutePathBuf,
+    data_dir: AbsolutePathBuf,
+    cache_dir: AbsolutePathBuf,
+}
+
+// [spec:pathos:def:core.contract+1]
+impl UserDirs {
+    #[allow(dead_code)]
+    pub(crate) fn from_parts(
+        home_dir: AbsolutePathBuf,
+        data_dir: AbsolutePathBuf,
+        cache_dir: AbsolutePathBuf,
+    ) -> Self {
+        Self {
+            home_dir,
+            data_dir,
+            cache_dir,
+        }
+    }
+
+    pub fn new() -> Result<Self, Error> {
+        #[cfg(target_os = "android")]
+        return crate::android::user::user_dirs();
+        #[cfg(target_os = "ios")]
+        return crate::ios::user::user_dirs();
+        #[cfg(target_os = "macos")]
+        return crate::macos::user::user_dirs();
+        #[cfg(windows)]
+        return crate::windows::user::user_dirs();
+        #[cfg(all(
+            unix,
+            not(any(target_os = "android", target_os = "ios", target_os = "macos"))
+        ))]
+        return crate::linux::user::user_dirs();
+    }
+
+    pub fn home_dir(&self) -> &AbsolutePath {
+        &self.home_dir
+    }
+
+    pub fn data_dir(&self) -> &AbsolutePath {
+        &self.data_dir
+    }
+
+    pub fn cache_dir(&self) -> &AbsolutePath {
+        &self.cache_dir
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // [spec:pathos:def:core.contract+1/test]
+    #[test]
+    fn app_and_user_dirs_are_pure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().to_path_buf().to_absolute_path_buf().unwrap();
+        let data = base.join("data").to_absolute_path_buf().unwrap();
+        let config = base.join("config").to_absolute_path_buf().unwrap();
+        let cache = base.join("cache").to_absolute_path_buf().unwrap();
+        let log = base.join("log").to_absolute_path_buf().unwrap();
+        let temp = base.join("tmp").to_absolute_path_buf().unwrap();
+
+        let app = AppDirs::from_parts(
+            data.clone(),
+            config.clone(),
+            cache.clone(),
+            log.clone(),
+            temp.clone(),
+        );
+        assert_eq!(app, app.clone());
+        assert_eq!(app.data_dir(), data.as_ref());
+        assert_eq!(app.config_dir(), config.as_ref());
+        assert_eq!(app.cache_dir(), cache.as_ref());
+        assert_eq!(app.log_dir(), log.as_ref());
+        assert_eq!(app.temporary_dir(), temp.as_ref());
+        assert!(!data.exists());
+        assert!(!temp.exists());
+        assert!(app.data_iri().is_ok());
+        assert!(app.config_iri().is_ok());
+        assert!(app.cache_iri().is_ok());
+        assert!(app.log_iri().is_ok());
+        assert!(app.temporary_iri().is_ok());
+
+        let user = UserDirs::from_parts(base.clone(), data.clone(), cache.clone());
+        assert_eq!(user, user.clone());
+        assert_eq!(user.home_dir(), base.as_ref());
+        assert_eq!(user.data_dir(), data.as_ref());
+        assert_eq!(user.cache_dir(), cache.as_ref());
+
+        let err = Error::ContainerNotInitialized;
+        assert_eq!(format!("{err}"), format!("{}", err.clone()));
+    }
+
+    // [spec:pathos:req:core.contract.platform-reexports+1/test]
+    #[test]
+    fn ensure_and_create_all_set_private_tmp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().to_path_buf().to_absolute_path_buf().unwrap();
+        let app = AppDirs::from_parts(
+            base.join("data").to_absolute_path_buf().unwrap(),
+            base.join("config").to_absolute_path_buf().unwrap(),
+            base.join("cache").to_absolute_path_buf().unwrap(),
+            base.join("log").to_absolute_path_buf().unwrap(),
+            base.join("tmp").to_absolute_path_buf().unwrap(),
+        );
+
+        let cache = app.ensure_cache_dir().unwrap();
+        assert!(cache.is_dir());
+        assert!(!app.data_dir().exists());
+        assert!(!app.temporary_dir().exists());
+
+        app.create_all().unwrap();
+        assert!(app.data_dir().is_dir());
+        assert!(app.config_dir().is_dir());
+        assert!(app.log_dir().is_dir());
+        assert!(app.temporary_dir().is_dir());
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(app.temporary_dir())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o700);
+        }
+
+        let host_app = AppDirs::user("pathos-core-test").unwrap();
+        assert!(host_app.data_dir().is_absolute());
+        let host_sys = AppDirs::system("pathos-core-test").unwrap();
+        assert!(host_sys.data_dir().is_absolute());
+        let host_user = UserDirs::new().unwrap();
+        assert!(host_user.home_dir().is_absolute());
+    }
 }

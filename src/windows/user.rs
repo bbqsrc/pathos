@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
-use crate::{AppDirs as _, Error, UserDirs};
+use crate::{AbsolutePathBufExt, Error};
 
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
 static DIRS: LazyLock<Result<Dirs, Error>> = LazyLock::new(Dirs::new);
@@ -22,8 +22,8 @@ pub struct Dirs {
 }
 
 // [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-impl UserDirs for Dirs {
-    fn new() -> Result<Self, Error> {
+impl Dirs {
+    pub fn new() -> Result<Self, Error> {
         let home_dir = home_dir()?;
         let appdata_dir = home_dir.join("AppData");
         let roaming_dir = appdata_dir.join("Roaming");
@@ -36,17 +36,40 @@ impl UserDirs for Dirs {
         })
     }
 
-    fn home_dir(&self) -> &Path {
+    pub fn home_dir(&self) -> &Path {
         self.home_dir
     }
 
-    fn data_dir(&self) -> &Path {
+    pub fn data_dir(&self) -> &Path {
         &self.roaming_dir
     }
 
-    fn cache_dir(&self) -> &Path {
+    pub fn cache_dir(&self) -> &Path {
         &self.local_dir
     }
+}
+
+pub(crate) fn user_dirs() -> Result<crate::UserDirs, Error> {
+    let d = Dirs::new()?;
+    Ok(crate::UserDirs::from_parts(
+        d.home_dir().to_path_buf().to_absolute_path_buf()?,
+        d.data_dir().to_path_buf().to_absolute_path_buf()?,
+        d.cache_dir().to_path_buf().to_absolute_path_buf()?,
+    ))
+}
+
+pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
+    let prefix = prefix.as_ref();
+    let dirs = Dirs::new()?;
+    let data_dir = dirs.data_dir().join(prefix);
+    let cache_dir = dirs.cache_dir().join(prefix).join("cache");
+    Ok(crate::AppDirs::from_parts(
+        data_dir.clone().to_absolute_path_buf()?,
+        data_dir.join("config").to_absolute_path_buf()?,
+        cache_dir.clone().to_absolute_path_buf()?,
+        data_dir.join("log").to_absolute_path_buf()?,
+        cache_dir.join("tmp").to_absolute_path_buf()?,
+    ))
 }
 
 // [spec:pathos:def:windows.dirs]
@@ -59,8 +82,8 @@ pub struct AppDirs {
 }
 
 // [spec:pathos:req:windows.dirs.user-app-dirs]
-impl crate::AppDirs for AppDirs {
-    fn new<P>(prefix: P) -> Result<Self, Error>
+impl AppDirs {
+    pub fn new<P>(prefix: P) -> Result<Self, Error>
     where
         P: Into<PathBuf>,
     {
@@ -83,40 +106,33 @@ impl crate::AppDirs for AppDirs {
         Ok(user_dirs)
     }
 
-    fn create(&self) -> Result<(), Error> {
-        let dirs = [
+    pub fn create(&self) -> Result<(), Error> {
+        crate::create_all_paths([
             self.data_dir(),
             self.config_dir(),
             self.cache_dir(),
             self.temporary_dir(),
             self.log_dir(),
-        ];
-
-        for dir in dirs.iter() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
-        }
-
-        Ok(())
+        ])
     }
 
-    fn data_dir(&self) -> &Path {
+    pub fn data_dir(&self) -> &Path {
         &self.data_dir
     }
 
-    fn config_dir(&self) -> &Path {
+    pub fn config_dir(&self) -> &Path {
         &self.config_dir
     }
 
-    fn cache_dir(&self) -> &Path {
+    pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
 
-    fn log_dir(&self) -> &Path {
+    pub fn log_dir(&self) -> &Path {
         &self.log_dir
     }
 
-    fn temporary_dir(&self) -> &Path {
+    pub fn temporary_dir(&self) -> &Path {
         &self.temporary_dir
     }
 }
@@ -278,9 +294,10 @@ mod tests {
     #[test]
     fn iri_container() {
         let expected = crate::iri::Error::InvalidScheme("container".into(), &["file"]);
-        let iri =
-            iref::IriBuf::new("container:/AppData/Local/Special%20Company/Bad%20App/log".into())
-                .unwrap();
+        let iri = iref::IriBuf::new(
+            "container:/AppData/Local/Special%20Company/Bad%20App/log".to_string(),
+        )
+        .unwrap();
 
         assert_eq!(
             std::mem::discriminant(&expected),

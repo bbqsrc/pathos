@@ -1,9 +1,8 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use objc2_foundation::{NSSearchPathDirectory, NSSearchPathDomainMask};
 
-use crate::Error;
+use crate::{AbsolutePathBufExt, Error};
 
 // [spec:pathos:req:macos.dirs.system-dirs]
 #[inline]
@@ -66,9 +65,22 @@ pub struct AppDirs {
     temporary_dir: PathBuf,
 }
 
+pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, Error> {
+    let prefix = prefix.as_ref();
+    let data_dir = application_support_dir().join(prefix);
+    let cache_dir = cache_dir().join(prefix);
+    Ok(crate::AppDirs::from_parts(
+        data_dir.clone().to_absolute_path_buf()?,
+        data_dir.join("config").to_absolute_path_buf()?,
+        cache_dir.clone().to_absolute_path_buf()?,
+        log_dir().join(prefix).to_absolute_path_buf()?,
+        cache_dir.join("tmp").to_absolute_path_buf()?,
+    ))
+}
+
 // [spec:pathos:req:macos.dirs.system-dirs]
-impl crate::AppDirs for AppDirs {
-    fn new<P>(prefix: P) -> Result<Self, Error>
+impl AppDirs {
+    pub fn new<P>(prefix: P) -> Result<Self, Error>
     where
         P: Into<PathBuf>,
     {
@@ -90,40 +102,33 @@ impl crate::AppDirs for AppDirs {
         Ok(app_dirs)
     }
 
-    fn create(&self) -> Result<(), Error> {
-        let dirs = [
+    pub fn create(&self) -> Result<(), Error> {
+        crate::create_all_paths([
             self.data_dir(),
             self.config_dir(),
             self.cache_dir(),
             self.temporary_dir(),
             self.log_dir(),
-        ];
-
-        for dir in dirs.iter() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| Error::CreateDirectoryFailed(Arc::new(e), dir.to_path_buf()))?;
-        }
-
-        Ok(())
+        ])
     }
 
-    fn data_dir(&self) -> &Path {
+    pub fn data_dir(&self) -> &Path {
         &self.data_dir
     }
 
-    fn config_dir(&self) -> &Path {
+    pub fn config_dir(&self) -> &Path {
         &self.config_dir
     }
 
-    fn cache_dir(&self) -> &Path {
+    pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
 
-    fn log_dir(&self) -> &Path {
+    pub fn log_dir(&self) -> &Path {
         &self.log_dir
     }
 
-    fn temporary_dir(&self) -> &Path {
+    pub fn temporary_dir(&self) -> &Path {
         &self.temporary_dir
     }
 }

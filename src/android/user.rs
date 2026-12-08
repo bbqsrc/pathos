@@ -5,6 +5,37 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[allow(dead_code)]
+pub(crate) fn user_dirs() -> Result<crate::UserDirs, crate::Error> {
+    use crate::AbsolutePathBufExt;
+    let base = CONTAINER_PATH
+        .get()
+        .ok_or(crate::Error::ContainerNotInitialized)?;
+    Ok(crate::UserDirs::from_parts(
+        base.clone().to_absolute_path_buf()?,
+        base.join("files").join("data").to_absolute_path_buf()?,
+        base.join("cache").to_absolute_path_buf()?,
+    ))
+}
+
+#[allow(dead_code)]
+pub(crate) fn app_dirs<P: AsRef<Path>>(prefix: P) -> Result<crate::AppDirs, crate::Error> {
+    use crate::AbsolutePathBufExt;
+    let prefix = prefix.as_ref();
+    let base = CONTAINER_PATH
+        .get()
+        .ok_or(crate::Error::ContainerNotInitialized)?;
+    let files = base.join("files");
+    let cache = base.join("cache").join(prefix);
+    Ok(crate::AppDirs::from_parts(
+        files.join("data").join(prefix).to_absolute_path_buf()?,
+        files.join("config").join(prefix).to_absolute_path_buf()?,
+        cache.clone().to_absolute_path_buf()?,
+        files.join("log").join(prefix).to_absolute_path_buf()?,
+        cache.join("tmp").to_absolute_path_buf()?,
+    ))
+}
+
 // [spec:pathos:req:android.container.user-dirs]
 #[inline]
 pub fn app_cache_dir<P: AsRef<Path>>(prefix: P) -> PathBuf {
