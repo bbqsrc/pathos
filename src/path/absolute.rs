@@ -231,6 +231,35 @@ pub(crate) fn encode_path_segment(os_str: &OsStr) -> Cow<'_, str> {
     Cow::Owned(percent_encode(bytes, PATH_SEGMENT_ENCODE_SET).to_string())
 }
 
+#[allow(dead_code)]
+pub(crate) fn build_container_iri(
+    base_segments: &[&str],
+    prefix: &Path,
+    trailing: &[&str],
+) -> Result<IriBuf, crate::Error> {
+    let prefix = crate::validate_prefix(prefix)?;
+    let mut segments: Vec<String> = base_segments
+        .iter()
+        .map(|s| encode_path_segment(OsStr::new(s)).into_owned())
+        .collect();
+    for component in prefix.components() {
+        if let Component::Normal(seg) = component {
+            segments.push(encode_path_segment(seg).into_owned());
+        }
+    }
+    for seg in trailing {
+        segments.push(encode_path_segment(OsStr::new(seg)).into_owned());
+    }
+    let raw = if segments.is_empty() {
+        "container:/".to_string()
+    } else {
+        format!("container:/{}/", segments.join("/"))
+    };
+    IriBuf::new(raw).map_err(|e| {
+        crate::Error::IriConversionFailed(crate::iri::Error::InvalidIri(e.to_string()))
+    })
+}
+
 // [spec:pathos:req:path.absolute.file-iri-encoding+1]
 // [spec:pathos:sem:path.absolute.prefix-and-root+1]
 fn file_path<P: AsRef<Path>>(path: P) -> Result<IriBuf, crate::iri::Error> {

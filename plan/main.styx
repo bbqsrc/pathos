@@ -469,6 +469,13 @@ children (
                                 kind @decision
                                 text "supersedes platforms.android: Superseded by pathos 0.4 Android sandbox AppDirs, Result errors, and percent-encoded container IRIs"
                             }
+
+                            {
+                                at 2026-12-08T11:16:36.291682Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
 
