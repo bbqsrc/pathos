@@ -493,6 +493,13 @@ children (
                                 kind @decision
                                 text "supersedes platforms.ios: Superseded by pathos 0.4 iOS pure getters, percent-encoded container IRIs, and aligned config dir"
                             }
+
+                            {
+                                at 2026-12-08T11:17:59.743504Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
                 )

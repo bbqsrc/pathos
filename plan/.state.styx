@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:17:43.633816Z
+last_sync_at 2026-12-08T11:18:28.490584Z
 
 rule_versions (
     {id android.container, version 1}
@@ -208,6 +208,16 @@ impl_evidence (
         {id android.container, version 1}
         {id android.container.init-ffi, version 1}
         {id android.container.user-dirs, version 1}
+    )}
+    {id v04.platforms.ios, covered_rules (
+        ios.container
+        ios.container.iri-builders
+    ), covered_claims (
+        {impl_name main, rule ios.container}
+        {impl_name main, rule ios.container.iri-builders}
+    ), rule_versions_seen (
+        {id ios.container, version 1}
+        {id ios.container.iri-builders, version 1}
     )}
     {id v04.platforms.linux, covered_rules (
         linux.dirs
