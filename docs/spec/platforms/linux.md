@@ -1,28 +1,28 @@
 # Linux Directories
 
-> [spec:pathos:def:linux.dirs]
-> The `linux` module provides Linux user and system directory resolution organized into `linux::user` (backed by XDG base directories) and `linux::system` (backed by Filesystem Hierarchy Standard paths). It exposes `user::Dirs` implementing `UserDirs`, `user::AppDirs` and `system::AppDirs` implementing `AppDirs`, base and application directory free functions, and `linux::user::iri`.
+> [spec:pathos:def:linux.dirs+1]
+> The `linux` module provides Linux (and non-Linux Unix / BSD fallback) user and system directory resolution organized into `linux::user` (backed by XDG base directories) and `linux::system` (backed by Filesystem Hierarchy Standard paths). It exposes `user::Dirs`, `user::AppDirs`, and `system::AppDirs` (each deriving `Debug`, `Clone`, `PartialEq`, and `Eq` with inherent methods), base-directory free functions including `user::home_dir`, `user::data_dir`, and `user::cache_dir`, pure application-directory free functions, and full 5-directory `iri` submodules in both `linux::user` and `linux::system`.
 
 ## XDG-Backed User Directories and IRIs
 
-> [spec:pathos:req:linux.dirs.user-xdg]
-> `linux::user::Dirs::new()` MUST resolve `home_dir`, `data_dir`, and `cache_dir` via `xdg::home_dir()`, `xdg::data_home()`, and `xdg::cache_home()`, and `linux::user::{data_dir, cache_dir}` MUST return `&'static Path` references from a lazily initialized static `DIRS` instance, cloning any cached error. `linux::user::AppDirs::new(prefix)` MUST resolve XDG directories directly and derive:
+> [spec:pathos:req:linux.dirs.user-xdg+1]
+> `linux::user::Dirs::new()` and the base free functions `linux::user::{home_dir, data_dir, cache_dir}` MUST resolve `xdg::home_dir()`, `xdg::data_home()`, and `xdg::cache_home()` freshly per call without a process-global `DIRS` cache, returning `Result<AbsolutePathBuf, Error>`. `linux::user::AppDirs::new(prefix)` MUST accept `P: AsRef<Path>`, resolve XDG directories freshly without creating directories on disk, and derive validated `AbsolutePathBuf` paths:
 > - `data_dir`: `<xdg::data_home>/<prefix>`
 > - `config_dir`: `<xdg::config_home>/<prefix>`
 > - `cache_dir`: `<xdg::cache_home>/<prefix>`
-> - `temporary_dir`: `<cache_dir>/tmp`
-> - `log_dir`: `<data_dir>/log`
+> - `temporary_dir`: `<xdg::cache_home>/<prefix>/tmp`
+> - `log_dir`: `<xdg::data_home>/<prefix>/log`
 >
-> `linux::user::AppDirs::new(prefix)` MUST eagerly call `AppDirs::create()`, which MUST create all five directories via `std::fs::create_dir_all` and map any I/O failure to `Error::CreateDirectoryFailed` with the failing path. The `linux::user` free functions `app_data_dir`, `app_config_dir`, `app_log_dir`, `app_cache_dir`, and `app_temporary_dir` MUST delegate to `AppDirs::new(prefix)`. `linux::user::iri::app_cache_dir` and `linux::user::iri::app_temporary_dir` MUST delegate to `linux::user::app_cache_dir` and `linux::user::app_temporary_dir` respectively, validate the resulting path via `to_absolute_path_buf()`, and encode it via `to_file_iri()`.
+> Directory creation MUST be opt-in via `create_all()` and `ensure_{data,config,cache,log,temporary}_dir()` (setting Unix `0o700` on `temporary_dir`). The `linux::user` free functions `app_{data,config,cache,log,temporary}_dir` MUST accept `P: AsRef<Path>` and delegate purely to `AppDirs::new(prefix)`. `linux::user::iri` MUST expose all five pure `app_{data,config,cache,log,temporary}_dir` builders encoding via `AbsolutePath::to_iri()`.
 
-## FHS System Directories
+## FHS System Directories and IRIs
 
-> [spec:pathos:req:linux.dirs.system-fhs]
-> The `linux::system` free functions MUST return FHS `PathBuf` values directly without creating directories on disk:
-> - `app_data_dir(prefix)`: `/usr/share/<prefix>`
-> - `app_config_dir(prefix)`: `/etc/<prefix>`
-> - `app_cache_dir(prefix)`: `/var/cache/<prefix>`
-> - `app_temporary_dir(prefix)`: `/var/tmp/<prefix>`
-> - `app_log_dir(prefix)`: `/var/log/<prefix>`
+> [spec:pathos:req:linux.dirs.system-fhs+1]
+> Both `linux::system::AppDirs::new(prefix)` and the `linux::system` free functions `app_{data,config,cache,log,temporary}_dir` MUST accept `P: AsRef<Path>`, perform zero filesystem writes, and derive identical FHS `AbsolutePathBuf` values:
+> - `data_dir` / `app_data_dir`: `/usr/share/<prefix>`
+> - `config_dir` / `app_config_dir`: `/etc/<prefix>`
+> - `cache_dir` / `app_cache_dir`: `/var/cache/<prefix>`
+> - `temporary_dir` / `app_temporary_dir`: `/var/tmp/<prefix>`
+> - `log_dir` / `app_log_dir`: `/var/log/<prefix>`
 >
-> `linux::system::AppDirs::new(prefix)` MUST derive `data_dir` as `/usr/share/<prefix>`, `config_dir` as `/usr/share/<prefix>/config`, `cache_dir` as `/var/cache/<prefix>`, `temporary_dir` as `/var/cache/<prefix>/tmp`, and `log_dir` as `/var/log/<prefix>` (rather than using `/etc/<prefix>` or `/var/tmp/<prefix>` for `config_dir` and `temporary_dir`), and MUST eagerly create all five directories via `std::fs::create_dir_all`, mapping I/O failures to `Error::CreateDirectoryFailed` with the failing path.
+> Directory creation on `linux::system::AppDirs` MUST be opt-in via `create_all()` and `ensure_*_dir()`. `linux::system::iri` MUST expose all five pure `app_{data,config,cache,log,temporary}_dir` builders returning `Result<IriBuf, Error>`.

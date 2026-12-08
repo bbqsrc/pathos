@@ -1,33 +1,33 @@
 # Windows Directories
 
-> [spec:pathos:def:windows.dirs]
-> The `windows` module provides Windows user and system directory resolution backed by Windows Known Folder queries (`windirs::known_folder_path`) cached through the `windows_path!` macro, organized into `windows::user` and `windows::system`. It exposes `user::Dirs` implementing `UserDirs`, `user::AppDirs` and `system::AppDirs` implementing `AppDirs`, base and application directory free functions, and `iri` submodules in both `user` and `system`.
+> [spec:pathos:def:windows.dirs+1]
+> The `windows` module provides Windows user and system directory resolution backed by Windows Known Folder queries (`windirs::known_folder_path`), organized into `windows::user` and `windows::system`. It exposes `user::Dirs`, `user::AppDirs`, and `system::AppDirs` (each deriving `Debug`, `Clone`, `PartialEq`, and `Eq` with inherent methods), base-directory free functions including public `user::home_dir`, `roaming_dir`, `local_dir`, `data_dir`, and `cache_dir`, pure application-directory free functions, and full 5-directory `iri` submodules in both `user` and `system`.
 
-## Known Folder Caching and User AppData Layout
+## Known Folder Resolution and User AppData Layout
 
-> [spec:pathos:sem:windows.dirs.known-folder-user-layout]
-> Each `windows_path!(folder_id)` call site queries `windirs::known_folder_path(folder_id)` on first use and caches `Some(path)` on success or `None` on failure in a per-call-site `OnceCell<Option<PathBuf>>` for the lifetime of the process. `windows::user::home_dir()` queries `windirs::FolderId::Profile` through `windows_path!` and yields `Error::NotFound("Home")` when unavailable. `windows::user::Dirs::new()` derives `roaming_dir` (`UserDirs::data_dir`) as `<Profile>/AppData/Roaming` and `local_dir` (`UserDirs::cache_dir`) as `<Profile>/AppData/Local` relative to the profile directory rather than querying separate AppData Known Folders. The `windows::user` base-directory free functions `data_dir` (aliased by `roaming_dir`) and `cache_dir` (aliased by `local_dir`) return `&'static Path` references from a lazily initialized static `DIRS` instance, cloning any cached error.
+> [spec:pathos:sem:windows.dirs.known-folder-user-layout+1]
+> Each Windows base-directory lookup queries `windirs::known_folder_path(folder_id)` freshly per call without caching in a process-global `OnceCell` or `DIRS` static. `windows::user::home_dir()` queries `windirs::FolderId::Profile` (returning `Error::NotFound("Home")` when unavailable). `windows::user::Dirs::new()` queries `windirs::FolderId::Profile` for `home_dir`, `windirs::FolderId::RoamingAppData` for `roaming_dir` (`data_dir`), and `windirs::FolderId::LocalAppData` for `local_dir` (`cache_dir`), honoring redirected Windows AppData folders rather than hardcoding `<Profile>\AppData\{Roaming,Local}`. The `windows::user` base-directory free functions (`home_dir`, `roaming_dir`, `data_dir`, `local_dir`, `cache_dir`) return `Result<AbsolutePathBuf, Error>` freshly per call.
 
 ## User Application Directories and IRIs
 
-> [spec:pathos:req:windows.dirs.user-app-dirs]
-> `windows::user::AppDirs::new(prefix)` MUST resolve user base directories via `windows::user::Dirs::new()` and derive:
-> - `data_dir`: `<Profile>/AppData/Roaming/<prefix>`
-> - `config_dir`: `<data_dir>/config`
-> - `log_dir`: `<data_dir>/log`
-> - `cache_dir`: `<Profile>/AppData/Local/<prefix>/cache`
-> - `temporary_dir`: `<cache_dir>/tmp`
+> [spec:pathos:req:windows.dirs.user-app-dirs+1]
+> `windows::user::AppDirs::new(prefix)` MUST accept `P: AsRef<Path>`, resolve user base directories freshly via `windows::user::Dirs::new()` without creating directories on disk, and derive validated `AbsolutePathBuf` paths:
+> - `data_dir`: `<RoamingAppData>\<prefix>`
+> - `config_dir`: `<RoamingAppData>\<prefix>\config`
+> - `log_dir`: `<RoamingAppData>\<prefix>\log`
+> - `cache_dir`: `<LocalAppData>\<prefix>\cache`
+> - `temporary_dir`: `<LocalAppData>\<prefix>\cache\tmp`
 >
-> `windows::user::AppDirs::new(prefix)` MUST eagerly call `AppDirs::create()`, which MUST create all five directories via `std::fs::create_dir_all` and map any I/O failure to `Error::CreateDirectoryFailed` with the failing path. The `windows::user` free functions `app_data_dir`, `app_config_dir`, `app_log_dir`, `app_cache_dir`, and `app_temporary_dir` MUST delegate to `AppDirs::new(prefix)`. `windows::user::iri::app_cache_dir` and `windows::user::iri::app_temporary_dir` MUST delegate to `windows::user::app_cache_dir` and `windows::user::app_temporary_dir` respectively, validate the resulting path via `to_absolute_path_buf()`, and encode it via `to_file_iri()`.
+> Directory creation MUST be opt-in via `create_all()` and per-directory `ensure_{data,config,cache,log,temporary}_dir()`. The `windows::user` free functions `app_{data,config,cache,log,temporary}_dir` MUST accept `P: AsRef<Path>`, delegate purely to `AppDirs::new(prefix)`, and return `Result<AbsolutePathBuf, Error>`. `windows::user::iri::app_{data,config,cache,log,temporary}_dir` MUST encode the corresponding pure paths via `AbsolutePath::to_iri()`.
 
 ## ProgramData System Directories and IRIs
 
-> [spec:pathos:req:windows.dirs.system-dirs]
-> `windows::system` MUST resolve the system base directory via `windows_path!(windirs::FolderId::ProgramData)` and return `Error::NotFound("ProgramData")` when unavailable. Both `windows::system::AppDirs::new(prefix)` and the `windows::system` free functions MUST derive the same five paths under `<ProgramData>`:
-> - `data_dir` / `app_data_dir`: `<ProgramData>/<prefix>`
-> - `config_dir` / `app_config_dir`: `<ProgramData>/<prefix>/config`
-> - `cache_dir` / `app_cache_dir`: `<ProgramData>/<prefix>/cache`
-> - `log_dir` / `app_log_dir`: `<ProgramData>/<prefix>/log`
-> - `temporary_dir` / `app_temporary_dir`: `<ProgramData>/<prefix>/cache/tmp`
+> [spec:pathos:req:windows.dirs.system-dirs+1]
+> `windows::system` MUST resolve the system base directory freshly via `windirs::known_folder_path(windirs::FolderId::ProgramData)` and return `Error::NotFound("ProgramData")` when unavailable. Both `windows::system::AppDirs::new(prefix)` and the `windows::system` free functions `app_{data,config,cache,log,temporary}_dir` MUST accept `P: AsRef<Path>`, perform zero filesystem writes, and derive identical paths under `<ProgramData>`:
+> - `data_dir` / `app_data_dir`: `<ProgramData>\<prefix>`
+> - `config_dir` / `app_config_dir`: `<ProgramData>\<prefix>\config`
+> - `cache_dir` / `app_cache_dir`: `<ProgramData>\<prefix>\cache`
+> - `log_dir` / `app_log_dir`: `<ProgramData>\<prefix>\log`
+> - `temporary_dir` / `app_temporary_dir`: `<ProgramData>\<prefix>\cache\tmp`
 >
-> `windows::system::AppDirs::new(prefix)` MUST eagerly create all five directories via `std::fs::create_dir_all` and map I/O failures to `Error::CreateDirectoryFailed`, whereas `windows::system::{app_data_dir, app_config_dir, app_cache_dir, app_log_dir, app_temporary_dir}` MUST NOT create directories on disk. `windows::system::iri::app_cache_dir` and `windows::system::iri::app_temporary_dir` MUST convert the non-created paths from `windows::system::app_cache_dir` and `windows::system::app_temporary_dir` via `to_absolute_path_buf()` and `to_file_iri()`.
+> Directory creation on `windows::system::AppDirs` MUST be opt-in via `create_all()` and `ensure_*_dir()`. `windows::system::iri` MUST expose all five pure `app_{data,config,cache,log,temporary}_dir` builders returning `Result<IriBuf, Error>`.

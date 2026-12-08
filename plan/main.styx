@@ -221,6 +221,22 @@ children (
                 id v04.spec
                 title "Revise and bump specs (+1) for 0.4 DX and bug-fix contract"
                 kind @docs
+                sealed true
+                log (
+                    {
+                        at 2026-12-08T10:58:14.405682Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-08T11:00:05.709512Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
             }
 
             {
@@ -430,6 +446,9 @@ children (
                 id v04.serde
                 title "Optional serde feature for portable IRI path serialization"
                 kind @feat
+                implements {
+                    main ([spec:pathos:def:serde.portable-path] [spec:pathos:req:serde.portable-path.roundtrip])
+                }
                 deps (v04.paths.iri)
             }
 
