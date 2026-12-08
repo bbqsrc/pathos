@@ -363,6 +363,13 @@ children (
                                 kind @decision
                                 text "supersedes paths.iri: Superseded by pathos 0.4 portable to_iri() auto-container, UNC authority decode, traversal rejection, and &Iri ext"
                             }
+
+                            {
+                                at 2026-12-08T11:18:37.047434Z
+                                author "brendan@bbqsrc.net"
+                                kind @status
+                                text "Todo → Doing (nplan start)"
+                            }
                         )
                     }
                 )

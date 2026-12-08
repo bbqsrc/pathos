@@ -75,6 +75,7 @@ mod tests {
     // [spec:pathos:req:linux.dirs.user-xdg+1/test]
     #[test]
     fn linux_user_dirs_are_pure_and_match_xdg() {
+        let _guard = crate::xdg::tests::ENV_LOCK.lock().unwrap();
         let dirs = Dirs::new().unwrap();
         assert_eq!(dirs, dirs.clone());
         assert_eq!(dirs.home_dir(), home_dir().unwrap().as_ref());

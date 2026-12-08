@@ -140,12 +140,12 @@ pub fn runtime_dir() -> Result<AbsolutePathBuf, RuntimeDirError> {
 }
 
 #[cfg(all(test, unix))]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::path::Path;
     use std::sync::Mutex;
 
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    pub(crate) static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     // [spec:pathos:def:xdg.base-dirs+1/test]
     // [spec:pathos:req:xdg.base-dirs.env-fallback+1/test]

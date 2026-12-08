@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:18:28.490584Z
+last_sync_at 2026-12-08T11:20:56.062722Z
 
 rule_versions (
     {id android.container, version 1}
@@ -195,6 +195,22 @@ impl_evidence (
         {id path.absolute.file-iri-encoding, version 1}
         {id path.absolute.prefix-and-root, version 1}
         {id path.absolute.validation, version 1}
+    )}
+    {id v04.paths.iri, covered_rules (
+        iri.decode
+        iri.decode.container-scheme
+        iri.decode.file-scheme
+        iri.decode.platform-segments
+    ), covered_claims (
+        {impl_name main, rule iri.decode}
+        {impl_name main, rule iri.decode.container-scheme}
+        {impl_name main, rule iri.decode.file-scheme}
+        {impl_name main, rule iri.decode.platform-segments}
+    ), rule_versions_seen (
+        {id iri.decode, version 1}
+        {id iri.decode.container-scheme, version 1}
+        {id iri.decode.file-scheme, version 1}
+        {id iri.decode.platform-segments, version 1}
     )}
     {id v04.platforms.android, covered_rules (
         android.container

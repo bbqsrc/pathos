@@ -114,7 +114,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::iri::IriBufExt;
+    use crate::iri::IriExt;
     use crate::path::absolute::AbsolutePathBufExt;
 
     // [spec:pathos:def:windows.dirs+1/test]
@@ -180,8 +180,8 @@ mod tests {
 
     // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
     // [spec:pathos:sem:path.absolute.prefix-and-root+1/test]
-    // [spec:pathos:req:iri.decode.file-scheme/test]
-    // [spec:pathos:sem:iri.decode.platform-segments/test]
+    // [spec:pathos:req:iri.decode.file-scheme+1/test]
+    // [spec:pathos:sem:iri.decode.platform-segments+1/test]
     #[test]
     fn iri_file() {
         let expected = PathBuf::from(r"C:\Program Files\Bad Idea");
@@ -190,13 +190,13 @@ mod tests {
             .unwrap()
             .to_file_iri()
             .unwrap();
-        assert_eq!(expected, IriBufExt::to_path_buf(&iri).unwrap());
+        assert_eq!(expected, iri.to_path_buf().unwrap());
     }
 
     // [spec:pathos:req:path.absolute.file-iri-encoding+1/test]
     // [spec:pathos:sem:path.absolute.prefix-and-root+1/test]
-    // [spec:pathos:req:iri.decode.file-scheme/test]
-    // [spec:pathos:sem:iri.decode.platform-segments/test]
+    // [spec:pathos:req:iri.decode.file-scheme+1/test]
+    // [spec:pathos:sem:iri.decode.platform-segments+1/test]
     #[test]
     fn iri_unc_path() {
         let expected = PathBuf::from(r"\\?\C:\Program Files\Bad Idea");
@@ -207,11 +207,11 @@ mod tests {
             .unwrap();
         assert_eq!(
             PathBuf::from(r"C:\Program Files\Bad Idea"),
-            IriBufExt::to_path_buf(&iri).unwrap()
+            iri.to_path_buf().unwrap()
         );
     }
 
-    // [spec:pathos:req:iri.decode.file-scheme/test]
+    // [spec:pathos:req:iri.decode.file-scheme+1/test]
     #[test]
     fn iri_container() {
         let expected = crate::iri::Error::InvalidScheme("container".into(), &["file"]);
@@ -222,7 +222,7 @@ mod tests {
 
         assert_eq!(
             std::mem::discriminant(&expected),
-            std::mem::discriminant(&IriBufExt::to_path_buf(&iri).unwrap_err())
+            std::mem::discriminant(&iri.to_path_buf().unwrap_err())
         );
     }
 }
