@@ -485,6 +485,13 @@ children (
                         kind @decision
                         text "supersedes xdg: Superseded by pathos 0.4 XDG runtime_dir and empty XDG_*_DIRS fixes"
                     }
+
+                    {
+                        at 2026-12-08T11:11:44.604978Z
+                        author "brendan@bbqsrc.net"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
                 )
             }
 

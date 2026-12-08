@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-08T11:11:27.494084Z
+last_sync_at 2026-12-08T11:13:06.694648Z
 
 rule_versions (
     {id android.container, version 1}
@@ -195,6 +195,19 @@ impl_evidence (
         {id path.absolute.file-iri-encoding, version 1}
         {id path.absolute.prefix-and-root, version 1}
         {id path.absolute.validation, version 1}
+    )}
+    {id v04.xdg, covered_rules (
+        xdg.base-dirs
+        xdg.base-dirs.env-fallback
+        xdg.base-dirs.runtime-dir
+    ), covered_claims (
+        {impl_name main, rule xdg.base-dirs}
+        {impl_name main, rule xdg.base-dirs.env-fallback}
+        {impl_name main, rule xdg.base-dirs.runtime-dir}
+    ), rule_versions_seen (
+        {id xdg.base-dirs, version 1}
+        {id xdg.base-dirs.env-fallback, version 1}
+        {id xdg.base-dirs.runtime-dir, version 1}
     )}
     {id xdg, covered_rules (
         xdg.base-dirs

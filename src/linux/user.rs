@@ -17,9 +17,9 @@ pub struct Dirs {
 impl Dirs {
     pub fn new() -> Result<Self, Error> {
         Ok(Self {
-            home_dir: home_dir()?,
-            data_dir: xdg::data_home()?,
-            cache_dir: xdg::cache_home()?,
+            home_dir: home_dir()?.into_path_buf(),
+            data_dir: xdg::data_home()?.into_path_buf(),
+            cache_dir: xdg::cache_home()?.into_path_buf(),
         })
     }
 
